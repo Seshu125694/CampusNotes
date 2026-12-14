@@ -53,6 +53,7 @@ app.get(/^(?!\/api).*/, (_req, res, next) => {
   if (fs.existsSync(frontendIndex)) {
     const isFrontendRoute = [
       '/',
+      '/community',
       '/auth',
       '/upload',
       '/dashboard',

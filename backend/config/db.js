@@ -11,6 +11,20 @@ function getClientType() {
   return env.dbClient === 'mysql' ? 'mysql' : 'sqlite';
 }
 
+async function createMysqlSchema(pool) {
+  const schemaPath = path.resolve(__dirname, '..', '..', 'database', 'schema.sql');
+  if (!fs.existsSync(schemaPath)) return;
+  const raw = fs.readFileSync(schemaPath, 'utf8');
+  const statements = raw
+    .split(';')
+    .map((s) => s.trim())
+    .filter((s) => s && !/^CREATE DATABASE/i.test(s) && !/^USE\s+/i.test(s));
+
+  for (const stmt of statements) {
+    await pool.query(stmt);
+  }
+}
+
 async function initDatabase() {
   if (getClientType() === 'mysql') {
     if (!mysqlPool) {
@@ -20,9 +34,11 @@ async function initDatabase() {
         user: env.dbUser,
         password: env.dbPassword,
         database: env.dbName,
+        ssl: env.dbSsl ? { rejectUnauthorized: false } : undefined,
         waitForConnections: true,
         connectionLimit: 10,
       });
+      await createMysqlSchema(mysqlPool);
     }
     return;
   }
@@ -214,6 +230,32 @@ function createSqliteSchema(db) {
       details TEXT,
       ip_address TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS note_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      details TEXT,
+      student_id INTEGER NOT NULL,
+      department_id INTEGER,
+      subject_id INTEGER,
+      status TEXT DEFAULT 'open',
+      fulfilled_note_id INTEGER,
+      upvotes INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+      FOREIGN KEY (department_id) REFERENCES departments(id) ON DELETE SET NULL,
+      FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL,
+      FOREIGN KEY (fulfilled_note_id) REFERENCES notes(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS request_upvotes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_id INTEGER NOT NULL,
+      student_id INTEGER NOT NULL,
+      UNIQUE (request_id, student_id),
+      FOREIGN KEY (request_id) REFERENCES note_requests(id) ON DELETE CASCADE,
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     );
   `);
 

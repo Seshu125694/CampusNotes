@@ -99,7 +99,14 @@ function getS3BucketName() {
 
 function getS3Client() {
   if (!s3Client) {
-    s3Client = new S3Client({ region: env.awsRegion });
+    const config = { region: env.awsRegion };
+    if (env.s3Endpoint) {
+      config.endpoint = env.s3Endpoint;
+    }
+    if (env.s3ForcePathStyle) {
+      config.forcePathStyle = true;
+    }
+    s3Client = new S3Client(config);
   }
   return s3Client;
 }

@@ -349,6 +349,9 @@ test('Unified server serves known SPA routes and returns 404 for unknown fronten
   const spaHtml = await spaRes.text();
   assert.match(spaHtml, /<div id="root"><\/div>/);
 
+  const communityRes = await fetch(`${baseUrl}/community`);
+  assert.equal(communityRes.status, 200);
+
   const missingPage = await fetch(`${baseUrl}/missing-page`);
   assert.equal(missingPage.status, 404);
   const missingPageHtml = await missingPage.text();
@@ -362,4 +365,59 @@ test('Unified server serves known SPA routes and returns 404 for unknown fronten
   assert.equal(missingApi.status, 404);
   const errJson = await missingApi.json();
   assert.equal(errJson.error, 'API endpoint not found');
+});
+
+test('Community leaderboard and Note Request Board work end-to-end', async () => {
+  const lbRes = await fetch(`${baseUrl}/api/notes/leaderboard`);
+  assert.equal(lbRes.status, 200);
+  const lbData = await lbRes.json();
+  assert.ok(Array.isArray(lbData.contributors) && lbData.contributors.length >= 1);
+  assert.ok(Array.isArray(lbData.trendingSubjects) && lbData.trendingSubjects.length >= 1);
+
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  const { token } = await loginRes.json();
+
+  const createRes = await fetch(`${baseUrl}/api/notes/requests`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      title: 'CS402 Unit 4 Indexing & B+ Tree Notes',
+      details: 'Need B+ tree insertion and deletion walkthroughs.',
+      departmentId: 1,
+      subjectId: 2,
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  const created = await createRes.json();
+  assert.ok(created.id);
+
+  const upvoteRes = await fetch(`${baseUrl}/api/notes/requests/${created.id}/upvote`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(upvoteRes.status, 200);
+
+  const fulfillRes = await fetch(`${baseUrl}/api/notes/requests/${created.id}/fulfill`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ noteId: 2 }),
+  });
+  assert.equal(fulfillRes.status, 200);
+  const fulfilled = await fulfillRes.json();
+  assert.equal(fulfilled.status, 'fulfilled');
+  assert.equal(fulfilled.fulfilledNoteId, 2);
 });

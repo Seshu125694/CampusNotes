@@ -6,6 +6,12 @@ const { upload } = require('../middleware/upload');
 const router = express.Router();
 
 router.get('/taxonomy', notesController.getTaxonomy);
+router.get('/leaderboard', notesController.getLeaderboard);
+router.get('/requests', optionalAuth, notesController.listRequests);
+router.post('/requests', requireStudent, notesController.createRequest);
+router.post('/requests/:requestId/upvote', requireStudent, notesController.toggleRequestUpvote);
+router.patch('/requests/:requestId/fulfill', requireStudent, notesController.fulfillRequest);
+
 router.get('/bookmarks', requireStudent, notesController.listBookmarks);
 router.get('/downloads/history', requireStudent, notesController.downloadHistory);
 

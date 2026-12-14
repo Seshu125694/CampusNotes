@@ -726,6 +726,229 @@ async function toggleDiscussionUpvote(req, res) {
   }
 }
 
+async function getLeaderboard(_req, res) {
+  try {
+    const contributors = await db.query(`
+      SELECT
+        s.id,
+        s.full_name AS fullName,
+        s.roll_number AS rollNumber,
+        s.avatar_color AS avatarColor,
+        d.code AS departmentCode,
+        COUNT(DISTINCT n.id) AS uploadsCount,
+        COALESCE(SUM(n.download_count), 0) AS totalDownloads,
+        COALESCE(ROUND(AVG(r.rating), 1), 0) AS avgRating
+      FROM students s
+      LEFT JOIN departments d ON d.id = s.department_id
+      JOIN notes n ON n.student_id = s.id AND n.status = 'approved'
+      LEFT JOIN reviews r ON r.note_id = n.id
+      WHERE s.is_active = 1
+      GROUP BY s.id, s.full_name, s.roll_number, s.avatar_color, d.code
+      ORDER BY totalDownloads DESC, uploadsCount DESC
+      LIMIT 10
+    `);
+
+    const trendingSubjects = await db.query(`
+      SELECT
+        sub.id,
+        sub.code,
+        sub.name,
+        d.code AS departmentCode,
+        COUNT(n.id) AS notesCount,
+        COALESCE(SUM(n.download_count), 0) AS totalDownloads
+      FROM subjects sub
+      JOIN departments d ON d.id = sub.department_id
+      JOIN notes n ON n.subject_id = sub.id AND n.status = 'approved'
+      GROUP BY sub.id, sub.code, sub.name, d.code
+      ORDER BY totalDownloads DESC, notesCount DESC
+      LIMIT 6
+    `);
+
+    return res.json({
+      contributors: contributors.map((c) => ({
+        id: c.id,
+        fullName: c.fullName,
+        rollNumber: c.rollNumber,
+        avatarColor: c.avatarColor || '#4F46E5',
+        departmentCode: c.departmentCode || 'GEN',
+        uploadsCount: Number(c.uploadsCount || 0),
+        totalDownloads: Number(c.totalDownloads || 0),
+        avgRating: Number(c.avgRating || 0),
+      })),
+      trendingSubjects: trendingSubjects.map((t) => ({
+        id: t.id,
+        code: t.code,
+        name: t.name,
+        departmentCode: t.departmentCode,
+        notesCount: Number(t.notesCount || 0),
+        totalDownloads: Number(t.totalDownloads || 0),
+      })),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load leaderboard' });
+  }
+}
+
+async function listRequests(req, res) {
+  try {
+    const { status } = req.query;
+    const where = status && ['open', 'fulfilled'].includes(status) ? 'WHERE nr.status = ?' : '';
+    const params = where ? [status] : [];
+
+    const rows = await db.query(
+      `SELECT
+         nr.*,
+         s.full_name AS student_name,
+         s.roll_number AS student_roll,
+         s.avatar_color AS student_color,
+         d.code AS department_code,
+         sub.code AS subject_code,
+         sub.name AS subject_name,
+         fn.title AS fulfilled_note_title
+       FROM note_requests nr
+       JOIN students s ON s.id = nr.student_id
+       LEFT JOIN departments d ON d.id = nr.department_id
+       LEFT JOIN subjects sub ON sub.id = nr.subject_id
+       LEFT JOIN notes fn ON fn.id = nr.fulfilled_note_id
+       ${where}
+       ORDER BY CASE WHEN nr.status = 'open' THEN 0 ELSE 1 END, nr.upvotes DESC, nr.created_at DESC`,
+      params
+    );
+
+    let upvotedSet = new Set();
+    if (req.user && req.user.role === 'student') {
+      const ups = await db.query('SELECT request_id FROM request_upvotes WHERE student_id = ?', [req.user.id]);
+      upvotedSet = new Set(ups.map((u) => u.request_id));
+    }
+
+    return res.json({
+      requests: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        details: r.details || '',
+        studentId: r.student_id,
+        studentName: r.student_name,
+        studentRoll: r.student_roll,
+        studentColor: r.student_color || '#4F46E5',
+        departmentId: r.department_id,
+        departmentCode: r.department_code || 'ALL',
+        subjectId: r.subject_id,
+        subjectCode: r.subject_code || null,
+        subjectName: r.subject_name || null,
+        status: r.status,
+        fulfilledNoteId: r.fulfilled_note_id,
+        fulfilledNoteTitle: r.fulfilled_note_title || null,
+        upvotes: Number(r.upvotes || 0),
+        hasUpvoted: upvotedSet.has(r.id),
+        createdAt: r.created_at,
+      })),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load note requests' });
+  }
+}
+
+async function createRequest(req, res) {
+  try {
+    const { title, details, departmentId, subjectId } = req.body || {};
+    const cleanTitle = sanitizeText(title, 200);
+    if (!cleanTitle) {
+      return res.status(400).json({ error: 'Please enter a concise title for your note request' });
+    }
+
+    const result = await db.execute(
+      `INSERT INTO note_requests (title, details, student_id, department_id, subject_id, status, upvotes)
+       VALUES (?, ?, ?, ?, ?, 'open', 1)`,
+      [
+        cleanTitle,
+        sanitizeText(details, 1000),
+        req.user.id,
+        departmentId ? Number(departmentId) : null,
+        subjectId ? Number(subjectId) : null,
+      ]
+    );
+
+    await db.execute('INSERT INTO request_upvotes (request_id, student_id) VALUES (?, ?)', [
+      result.insertId,
+      req.user.id,
+    ]);
+
+    return res.status(201).json({ id: result.insertId, message: 'Study request posted!' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to create request' });
+  }
+}
+
+async function toggleRequestUpvote(req, res) {
+  try {
+    const requestId = Number(req.params.requestId);
+    const existing = await db.queryOne(
+      'SELECT id FROM request_upvotes WHERE request_id = ? AND student_id = ?',
+      [requestId, req.user.id]
+    );
+
+    if (existing) {
+      await db.execute('DELETE FROM request_upvotes WHERE id = ?', [existing.id]);
+      await db.execute(
+        'UPDATE note_requests SET upvotes = CASE WHEN upvotes > 0 THEN upvotes - 1 ELSE 0 END WHERE id = ?',
+        [requestId]
+      );
+      return res.json({ upvoted: false });
+    }
+
+    await db.execute('INSERT INTO request_upvotes (request_id, student_id) VALUES (?, ?)', [
+      requestId,
+      req.user.id,
+    ]);
+    await db.execute('UPDATE note_requests SET upvotes = upvotes + 1 WHERE id = ?', [requestId]);
+    return res.json({ upvoted: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to toggle request upvote' });
+  }
+}
+
+async function fulfillRequest(req, res) {
+  try {
+    const requestId = Number(req.params.requestId);
+    const { noteId } = req.body || {};
+
+    const existing = await db.queryOne('SELECT id, student_id, title FROM note_requests WHERE id = ?', [requestId]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+
+    let linkedNoteId = null;
+    if (noteId) {
+      const note = await db.queryOne("SELECT id FROM notes WHERE id = ? AND status = 'approved'", [Number(noteId)]);
+      if (!note) {
+        return res.status(400).json({ error: 'Linked note must be an approved note in the library' });
+      }
+      linkedNoteId = note.id;
+    }
+
+    await db.execute(
+      "UPDATE note_requests SET status = 'fulfilled', fulfilled_note_id = ? WHERE id = ?",
+      [linkedNoteId, requestId]
+    );
+
+    if (existing.student_id !== req.user.id) {
+      await db.execute(
+        'INSERT INTO notifications (student_id, title, message, type) VALUES (?, ?, ?, ?)',
+        [
+          existing.student_id,
+          'Note Request Fulfilled',
+          `Your request "${existing.title}" has been marked fulfilled by a campus peer.`,
+          'system',
+        ]
+      );
+    }
+
+    return res.json({ id: requestId, status: 'fulfilled', fulfilledNoteId: linkedNoteId });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to fulfill request' });
+  }
+}
+
 module.exports = {
   getTaxonomy,
   listNotes,
@@ -743,4 +966,9 @@ module.exports = {
   listDiscussions,
   addDiscussion,
   toggleDiscussionUpvote,
+  getLeaderboard,
+  listRequests,
+  createRequest,
+  toggleRequestUpvote,
+  fulfillRequest,
 };

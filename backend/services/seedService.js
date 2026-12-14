@@ -24,6 +24,7 @@ async function seedIfEmpty() {
       );
     }
     await ensureAiLearningResources();
+    await ensureNoteRequests();
     return;
   }
 
@@ -405,6 +406,7 @@ async function seedIfEmpty() {
   );
 
   await ensureAiLearningResources();
+  await ensureNoteRequests();
 }
 
 async function ensureAiLearningResources() {
@@ -540,6 +542,67 @@ async function ensureAiLearningResources() {
         'approved',
         0,
         note.tags,
+      ]
+    );
+  }
+}
+
+async function ensureNoteRequests() {
+  const existing = await db.queryOne('SELECT COUNT(*) AS count FROM note_requests');
+  if (existing && Number(existing.count) > 0) return;
+
+  const student1 = await db.queryOne('SELECT id FROM students ORDER BY id ASC LIMIT 1');
+  const student2 = await db.queryOne('SELECT id FROM students ORDER BY id DESC LIMIT 1');
+  if (!student1) return;
+
+  const reqSeeds = [
+    {
+      title: 'CS501 Banker Algorithm & Deadlock Avoidance Worked Numericals',
+      details: 'Looking for step-by-step safety sequence tables and resource-request examples for midterm revision.',
+      studentId: (student2 || student1).id,
+      deptCode: 'CSE',
+      subCode: 'CS501',
+      status: 'open',
+      fulfilledNoteId: null,
+      upvotes: 7,
+    },
+    {
+      title: 'AIML401 CNN & Transformer Attention Architecture Cheat Sheet',
+      details: 'Concise diagram summary of ResNet skip connections, self-attention equations, and layer shapes.',
+      studentId: student1.id,
+      deptCode: 'AIML',
+      subCode: 'AIML401',
+      status: 'open',
+      fulfilledNoteId: null,
+      upvotes: 5,
+    },
+    {
+      title: 'CS301 AVL Rotations & Dijkstra Complexity Proofs',
+      details: 'Need clean Unit 3 examples covering LL/RR/LR/RL rotations.',
+      studentId: (student2 || student1).id,
+      deptCode: 'CSE',
+      subCode: 'CS301',
+      status: 'fulfilled',
+      fulfilledNoteId: 1,
+      upvotes: 9,
+    },
+  ];
+
+  for (const item of reqSeeds) {
+    const dept = await db.queryOne('SELECT id FROM departments WHERE code = ?', [item.deptCode]);
+    const sub = await db.queryOne('SELECT id FROM subjects WHERE code = ?', [item.subCode]);
+    await db.execute(
+      `INSERT INTO note_requests (title, details, student_id, department_id, subject_id, status, fulfilled_note_id, upvotes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        item.title,
+        item.details,
+        item.studentId,
+        dept?.id || null,
+        sub?.id || null,
+        item.status,
+        item.fulfilledNoteId,
+        item.upvotes,
       ]
     );
   }

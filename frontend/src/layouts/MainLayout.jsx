@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Cloud,
+  Trophy,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -72,6 +73,10 @@ export default function MainLayout({ children }) {
               <NavLink to="/" end className={navLinkClass}>
                 <BookOpen className="w-4 h-4" />
                 Library
+              </NavLink>
+              <NavLink to="/community" className={navLinkClass}>
+                <Trophy className="w-4 h-4" />
+                Community
               </NavLink>
               {isStudent && (
                 <>
@@ -201,6 +206,9 @@ export default function MainLayout({ children }) {
           <div className="md:hidden border-t border-indigo-100 bg-white px-4 py-3 space-y-1.5">
             <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
               <BookOpen className="w-4 h-4" /> Library
+            </NavLink>
+            <NavLink to="/community" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              <Trophy className="w-4 h-4" /> Community
             </NavLink>
             {isStudent && (
               <>

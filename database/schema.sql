@@ -1,5 +1,5 @@
 -- CampusNotes MySQL Database Schema
--- Compatible with MySQL 8.0+ / AWS RDS
+-- Compatible with MySQL 8.0+ / AWS RDS / Aiven / TiDB Cloud
 
 CREATE DATABASE IF NOT EXISTS campusnotes
   CHARACTER SET utf8mb4
@@ -116,40 +116,6 @@ CREATE TABLE IF NOT EXISTS reviews (
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS note_discussions (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  note_id INT NOT NULL,
-  student_id INT NOT NULL,
-  parent_id INT,
-  body TEXT NOT NULL,
-  upvotes INT DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
-  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
-  FOREIGN KEY (parent_id) REFERENCES note_discussions(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS discussion_upvotes (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  discussion_id INT NOT NULL,
-  student_id INT NOT NULL,
-  UNIQUE KEY uq_discussion_student_upvote (discussion_id, student_id),
-  FOREIGN KEY (discussion_id) REFERENCES note_discussions(id) ON DELETE CASCADE,
-  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS audit_logs (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  actor_email VARCHAR(160),
-  actor_role VARCHAR(40),
-  action VARCHAR(80) NOT NULL,
-  target_type VARCHAR(40),
-  target_id INT,
-  details TEXT,
-  ip_address VARCHAR(45),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE IF NOT EXISTS bookmarks (
   id INT AUTO_INCREMENT PRIMARY KEY,
   note_id INT NOT NULL,
@@ -158,40 +124,6 @@ CREATE TABLE IF NOT EXISTS bookmarks (
   UNIQUE KEY uq_note_student_bookmark (note_id, student_id),
   FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS note_discussions (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  note_id INT NOT NULL,
-  student_id INT NOT NULL,
-  parent_id INT,
-  body TEXT NOT NULL,
-  upvotes INT DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
-  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
-  FOREIGN KEY (parent_id) REFERENCES note_discussions(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS discussion_upvotes (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  discussion_id INT NOT NULL,
-  student_id INT NOT NULL,
-  UNIQUE KEY uq_discussion_student_upvote (discussion_id, student_id),
-  FOREIGN KEY (discussion_id) REFERENCES note_discussions(id) ON DELETE CASCADE,
-  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS audit_logs (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  actor_email VARCHAR(160),
-  actor_role VARCHAR(40),
-  action VARCHAR(80) NOT NULL,
-  target_type VARCHAR(40),
-  target_id INT,
-  details TEXT,
-  ip_address VARCHAR(45),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -249,4 +181,30 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   details TEXT,
   ip_address VARCHAR(45),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS note_requests (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  details TEXT,
+  student_id INT NOT NULL,
+  department_id INT,
+  subject_id INT,
+  status ENUM('open', 'fulfilled') DEFAULT 'open',
+  fulfilled_note_id INT,
+  upvotes INT DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  FOREIGN KEY (department_id) REFERENCES departments(id) ON DELETE SET NULL,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL,
+  FOREIGN KEY (fulfilled_note_id) REFERENCES notes(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS request_upvotes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  request_id INT NOT NULL,
+  student_id INT NOT NULL,
+  UNIQUE KEY uq_request_student_upvote (request_id, student_id),
+  FOREIGN KEY (request_id) REFERENCES note_requests(id) ON DELETE CASCADE,
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
