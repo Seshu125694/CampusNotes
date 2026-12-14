@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: campusnotes
+    runtime: node
+    plan: free
+    buildCommand: npm run install:all && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_CLIENT
+        value: sqlite
+      - key: STORAGE_PROVIDER
+        value: local
+      - key: JWT_SECRET
+        generateValue: true

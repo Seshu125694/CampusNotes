@@ -1,0 +1,20 @@
+FROM node:24-slim
+
+WORKDIR /app
+
+COPY package.json ./
+COPY backend/package*.json ./backend/
+COPY frontend/package*.json ./frontend/
+
+RUN npm run install:all
+
+COPY . .
+
+RUN npm run build
+
+ENV NODE_ENV=production
+ENV PORT=5000
+
+EXPOSE 5000
+
+CMD ["npm", "start"]
