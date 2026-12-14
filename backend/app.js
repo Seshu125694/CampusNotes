@@ -1,0 +1,84 @@
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const multer = require('multer');
+const db = require('./config/db');
+const { seedIfEmpty } = require('./services/seedService');
+const { validateStorageConfiguration } = require('./services/storageService');
+const { apiLimiter } = require('./middleware/rateLimit');
+const authRoutes = require('./routes/authRoutes');
+const notesRoutes = require('./routes/notesRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const aiRoutes = require('./routes/aiRoutes');
+
+const app = express();
+
+app.use(helmet({ crossOriginResourcePolicy: false, contentSecurityPolicy: false }));
+app.use(cors());
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+app.use('/api', apiLimiter);
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.initDatabase();
+    res.json({
+      status: 'ok',
+      service: 'campusnotes-api',
+      database: db.getClientType(),
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', error: err.message });
+  }
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/notes', notesRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/ai', aiRoutes);
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found' });
+});
+
+const frontendDist = path.resolve(__dirname, '..', 'frontend', 'dist');
+const frontendIndex = path.join(frontendDist, 'index.html');
+app.use(express.static(frontendDist));
+app.get(/^(?!\/api).*/, (_req, res, next) => {
+  if (fs.existsSync(frontendIndex)) {
+    const isFrontendRoute = [
+      '/',
+      '/auth',
+      '/upload',
+      '/dashboard',
+      '/admin',
+    ].includes(_req.path) || /^\/notes\/[^/]+\/?$/.test(_req.path);
+    return res.status(isFrontendRoute ? 200 : 404).sendFile(frontendIndex);
+  }
+  return next();
+});
+
+app.use((err, _req, res, _next) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ error: 'File size exceeds the 20 MB limit' });
+    }
+    return res.status(400).json({ error: err.message });
+  }
+  if (err) {
+    return res.status(400).json({ error: err.message || 'Request failed' });
+  }
+  return res.status(404).json({ error: 'Endpoint not found' });
+});
+
+async function prepareApp() {
+  validateStorageConfiguration();
+  await seedIfEmpty();
+  return app;
+}
+
+module.exports = { app, prepareApp };

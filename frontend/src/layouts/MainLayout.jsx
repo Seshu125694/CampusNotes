@@ -1,0 +1,269 @@
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import {
+  BookOpen,
+  Upload,
+  LayoutDashboard,
+  ShieldCheck,
+  Bell,
+  LogOut,
+  LogIn,
+  CheckCheck,
+  Menu,
+  X,
+  Cloud,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
+
+export default function MainLayout({ children }) {
+  const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy } = useAuth();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [apiHealth, setApiHealth] = useState({ status: 'checking', database: '' });
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    api
+      .get('/health')
+      .then((res) => setApiHealth({ status: 'ok', database: res.database || 'sqlite' }))
+      .catch(() => setApiHealth({ status: 'offline', database: '' }));
+  }, []);
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/');
+  };
+
+  const navLinkClass = ({ isActive }) =>
+    `inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 active:scale-95 ${
+      isActive
+        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+        : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
+    }`;
+
+  return (
+    <div
+      contentEditable={false}
+      suppressContentEditableWarning
+      className="min-h-screen flex flex-col bg-gradient-to-br from-indigo-50/70 via-sky-50/50 to-fuchsia-50/60 text-slate-900 select-none"
+    >
+      {/* Frosted Glass Navbar */}
+      <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/80 backdrop-blur-xl shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-6">
+            <Link to="/" className="flex items-center gap-2.5 group">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/30 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="font-editorial text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent block leading-none">
+                  CampusNotes
+                </span>
+                <span className="text-[10px] font-bold text-indigo-500 tracking-widest uppercase">
+                  Academic Commons
+                </span>
+              </div>
+            </Link>
+
+            <nav className="hidden md:flex items-center gap-1.5">
+              <NavLink to="/" end className={navLinkClass}>
+                <BookOpen className="w-4 h-4" />
+                Library
+              </NavLink>
+              {isStudent && (
+                <>
+                  <NavLink to="/upload" className={navLinkClass}>
+                    <Upload className="w-4 h-4" />
+                    Upload Notes
+                  </NavLink>
+                  <NavLink to="/dashboard" className={navLinkClass}>
+                    <LayoutDashboard className="w-4 h-4" />
+                    My Study Space
+                  </NavLink>
+                </>
+              )}
+              {isAdmin && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  <ShieldCheck className="w-4 h-4" />
+                  Admin Console
+                </NavLink>
+              )}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {isStudent && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  className="relative p-2.5 rounded-xl border border-indigo-100 bg-white hover:bg-indigo-50 text-indigo-700 transition-all active:scale-95"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[10px] font-bold flex items-center justify-center animate-pulse">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 bg-white border border-indigo-100 rounded-2xl shadow-2xl shadow-indigo-900/10 overflow-hidden z-50 animate-fade-up">
+                    <div className="px-4 py-2.5 border-b border-indigo-50 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-fuchsia-50">
+                      <span className="text-xs font-bold uppercase tracking-wider text-indigo-800">
+                        Notifications
+                      </span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="text-xs text-indigo-700 hover:underline inline-flex items-center gap-1 font-semibold"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          Mark read
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      {notifications.length === 0 ? (
+                        <p className="p-4 text-sm text-slate-500 text-center">No notifications yet.</p>
+                      ) : (
+                        notifications.map((n) => (
+                          <div
+                            key={n.id}
+                            className={`p-3.5 text-sm ${!n.is_read ? 'bg-indigo-50/50' : 'bg-white'}`}
+                          >
+                            <p className="font-semibold text-slate-800">{n.title}</p>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{n.message}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {user ? (
+              <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-indigo-100">
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white"
+                  style={{ backgroundColor: user.avatarColor || '#4F46E5' }}
+                >
+                  {user.fullName
+                    .split(' ')
+                    .map((p) => p[0])
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase()}
+                </div>
+                <div className="leading-tight">
+                  <p className="text-sm font-bold text-slate-800">{user.fullName}</p>
+                  <p className="text-[11px] font-semibold text-indigo-600">
+                    {isAdmin ? 'Administrator' : user.departmentCode || 'Student'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="ml-1 p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-all active:scale-95"
+                  title="Sign out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/auth"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold hover:from-indigo-700 hover:to-violet-700 transition-all shadow-md shadow-indigo-500/25 active:scale-95"
+              >
+                <LogIn className="w-4 h-4" />
+                Sign In
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              className="md:hidden p-2 rounded-xl border border-indigo-100 bg-white text-indigo-700"
+              aria-label="Toggle menu"
+            >
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {mobileOpen && (
+          <div className="md:hidden border-t border-indigo-100 bg-white px-4 py-3 space-y-1.5">
+            <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              <BookOpen className="w-4 h-4" /> Library
+            </NavLink>
+            {isStudent && (
+              <>
+                <NavLink to="/upload" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                  <Upload className="w-4 h-4" /> Upload Notes
+                </NavLink>
+                <NavLink to="/dashboard" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                  <LayoutDashboard className="w-4 h-4" /> My Study Space
+                </NavLink>
+              </>
+            )}
+            {isAdmin && (
+              <NavLink to="/admin" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                <ShieldCheck className="w-4 h-4" /> Admin Console
+              </NavLink>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full text-left px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 rounded-lg"
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">{children}</main>
+
+      {/* Colourful Footer */}
+      <footer className="border-t border-indigo-100 bg-white/80 backdrop-blur-md mt-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <p className="font-editorial text-lg font-bold bg-gradient-to-r from-indigo-700 to-fuchsia-600 bg-clip-text text-transparent">
+              CampusNotes — Share Knowledge, Learn Together
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Centralized College Academic Repository • React, Node.js, Express, MySQL &amp; Cloud Storage
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  apiHealth.status === 'ok'
+                    ? 'bg-emerald-500 animate-pulse'
+                    : apiHealth.status === 'offline'
+                    ? 'bg-rose-500'
+                    : 'bg-amber-400'
+                }`}
+              />
+              API: {apiHealth.status === 'ok' ? `Connected (${apiHealth.database.toUpperCase()})` : apiHealth.status}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 font-semibold">
+              <Cloud className="w-3.5 h-3.5 text-indigo-600" />
+              Storage: {taxonomy.storage?.provider === 's3' ? 'AWS S3' : 'Local / S3 Ready'}
+            </span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

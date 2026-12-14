@@ -1,0 +1,433 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Bookmark,
+  Upload,
+  History,
+  UserCog,
+  Trash2,
+  Download,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Lock,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { api, setStoredToken } from '../services/api';
+import NoteCard from '../components/NoteCard';
+import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
+
+export default function DashboardPage() {
+  const { user, stats, taxonomy, isStudent, refreshProfile } = useAuth();
+  const { showToast } = useToast();
+  const [tab, setTab] = useState('uploads');
+  const [myNotes, setMyNotes] = useState([]);
+  const [bookmarks, setBookmarks] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [profileForm, setProfileForm] = useState({
+    fullName: user?.fullName || '',
+    rollNumber: user?.rollNumber || '',
+    departmentId: user?.departmentId ? String(user.departmentId) : '',
+    semesterId: user?.semesterId ? String(user.semesterId) : '',
+    bio: user?.bio || '',
+  });
+
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
+
+  useEffect(() => {
+    if (user) {
+      setProfileForm({
+        fullName: user.fullName || '',
+        rollNumber: user.rollNumber || '',
+        departmentId: user.departmentId ? String(user.departmentId) : '',
+        semesterId: user.semesterId ? String(user.semesterId) : '',
+        bio: user.bio || '',
+      });
+    }
+  }, [user]);
+
+  const loadWorkspace = useCallback(async () => {
+    if (!isStudent) return;
+    setLoading(true);
+    try {
+      const [uploadsRes, bookmarksRes, historyRes] = await Promise.all([
+        api.get('/notes?mine=true'),
+        api.get('/notes/bookmarks'),
+        api.get('/notes/downloads/history'),
+      ]);
+      setMyNotes(uploadsRes.notes || []);
+      setBookmarks(bookmarksRes.notes || []);
+      setHistory(historyRes.history || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [isStudent]);
+
+  useEffect(() => {
+    loadWorkspace();
+  }, [loadWorkspace]);
+
+  const handleDeleteNote = async (noteId) => {
+    try {
+      await api.delete(`/notes/${noteId}`);
+      setMyNotes((prev) => prev.filter((n) => n.id !== noteId));
+      showToast('Upload deleted.');
+      await refreshProfile();
+    } catch (err) {
+      showToast(err.message || 'Delete failed', 'error');
+    }
+  };
+
+  const handleToggleBookmark = async (noteId) => {
+    try {
+      await api.post(`/notes/${noteId}/bookmark`, {});
+      setBookmarks((prev) => prev.filter((n) => n.id !== noteId));
+      showToast('Removed from bookmarks.');
+      await refreshProfile();
+    } catch (err) {
+      showToast(err.message || 'Failed to update bookmark', 'error');
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put('/auth/profile', profileForm);
+      await refreshProfile();
+      showToast('Profile updated successfully.');
+    } catch (err) {
+      showToast(err.message || 'Update failed', 'error');
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api.post('/auth/change-password', pwForm);
+      if (res.token) setStoredToken(res.token);
+      setPwForm({ currentPassword: '', newPassword: '' });
+      showToast('Password updated and active session token rotated.');
+    } catch (err) {
+      showToast(err.message || 'Password change failed', 'error');
+    }
+  };
+
+  if (!isStudent) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <p className="font-editorial text-2xl text-[#13294B]">Please sign in with a student account.</p>
+        <Link to="/auth" className="inline-block mt-4 px-5 py-2 rounded-xl bg-[#13294B] text-white text-sm font-semibold">
+          Sign In
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="bg-gradient-to-r from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-6 sm:p-7 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-lg shadow-indigo-900/15 animate-fade-up">
+        <div className="flex items-center gap-4">
+          <div
+            className="w-16 h-16 rounded-2xl text-white text-2xl font-bold flex items-center justify-center shrink-0 ring-4 ring-white/25 shadow-md"
+            style={{ backgroundColor: user?.avatarColor || '#4F46E5' }}
+          >
+            {user?.fullName?.[0] || 'S'}
+          </div>
+          <div>
+            <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-white">
+              {user?.fullName}
+            </h1>
+            <p className="text-xs text-indigo-100 mt-0.5">
+              {user?.email} • {user?.rollNumber || 'Roll # unset'} • {user?.departmentCode || 'Dept unset'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
+            <p className="text-[11px] uppercase font-bold text-indigo-100">Uploads</p>
+            <p className="text-2xl font-bold text-white">{stats?.uploadsCount ?? myNotes.length}</p>
+          </div>
+          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
+            <p className="text-[11px] uppercase font-bold text-emerald-200">Impact</p>
+            <p className="text-2xl font-bold text-emerald-300">{stats?.totalDownloadsReceived ?? 0}</p>
+          </div>
+          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
+            <p className="text-[11px] uppercase font-bold text-amber-200">Bookmarks</p>
+            <p className="text-2xl font-bold text-amber-300">{bookmarks.length}</p>
+          </div>
+          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
+            <p className="text-[11px] uppercase font-bold text-cyan-200">Downloads</p>
+            <p className="text-2xl font-bold text-cyan-200">{history.length}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 mb-6">
+        {[
+          { id: 'uploads', label: 'My Uploads', icon: Upload },
+          { id: 'bookmarks', label: 'Bookmarked Notes', icon: Bookmark },
+          { id: 'history', label: 'Download History', icon: History },
+          { id: 'profile', label: 'Profile & Security', icon: UserCog },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                tab === item.id
+                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+                  : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {item.label}
+            </button>
+          );
+        })}
+
+        <Link
+          to="/upload"
+          className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold hover:from-emerald-600 hover:to-teal-700 shadow-md shadow-emerald-500/20 active:scale-95 transition-all"
+        >
+          <Upload className="w-3.5 h-3.5" /> New Upload
+        </Link>
+      </div>
+
+      {loading ? (
+        <div className="h-48 bg-white border border-[#E5E0D5] rounded-2xl animate-pulse" />
+      ) : tab === 'uploads' ? (
+        myNotes.length === 0 ? (
+          <div className="bg-white border border-[#E5E0D5] rounded-2xl p-10 text-center">
+            <p className="text-slate-600 text-sm">You haven&apos;t uploaded any study notes yet.</p>
+            <Link to="/upload" className="inline-block mt-3 px-4 py-2 rounded-lg bg-[#13294B] text-white text-xs font-semibold">
+              Upload Your First Resource
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {myNotes.map((note) => (
+              <div
+                key={note.id}
+                className="bg-white border border-[#E5E0D5] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-code text-xs font-semibold px-2 py-0.5 rounded bg-[#13294B]/8 text-[#13294B]">
+                      {note.subjectCode}
+                    </span>
+                    {note.status === 'approved' && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        <CheckCircle2 className="w-3 h-3" /> Approved
+                      </span>
+                    )}
+                    {note.status === 'pending' && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">
+                        <Clock className="w-3 h-3" /> Pending Review
+                      </span>
+                    )}
+                    {note.status === 'rejected' && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">
+                        <XCircle className="w-3 h-3" /> Rejected
+                      </span>
+                    )}
+                  </div>
+                  <Link to={`/notes/${note.id}`} className="font-bold text-slate-900 hover:underline">
+                    {note.title}
+                  </Link>
+                  {note.rejectionReason && (
+                    <p className="text-xs text-rose-700 mt-1">Reason: {note.rejectionReason}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-slate-500">{note.downloadCount} downloads</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteNote(note.id)}
+                    className="p-2 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Delete upload"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : tab === 'bookmarks' ? (
+        bookmarks.length === 0 ? (
+          <div className="bg-white border border-[#E5E0D5] rounded-2xl p-10 text-center text-sm text-slate-500">
+            No bookmarked notes yet. Bookmark any resource from the library for quick exam revision.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {bookmarks.map((note) => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                canBookmark
+                onToggleBookmark={handleToggleBookmark}
+              />
+            ))}
+          </div>
+        )
+      ) : tab === 'history' ? (
+        <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
+          {history.length === 0 ? (
+            <p className="p-8 text-center text-sm text-slate-500">No downloads recorded yet.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-5 py-3">Resource</th>
+                  <th className="px-5 py-3">Subject</th>
+                  <th className="px-5 py-3">Format</th>
+                  <th className="px-5 py-3">Downloaded</th>
+                  <th className="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0ECE3]">
+                {history.map((item) => (
+                  <tr key={item.download_id} className="hover:bg-[#FAF8F4]/70">
+                    <td className="px-5 py-3.5 font-medium text-slate-800">
+                      <Link to={`/notes/${item.note_id}`} className="hover:underline">
+                        {item.title}
+                      </Link>
+                    </td>
+                    <td className="px-5 py-3.5 font-code text-xs text-slate-600">{item.subject_code}</td>
+                    <td className="px-5 py-3.5 font-code text-xs">{item.file_type}</td>
+                    <td className="px-5 py-3.5 text-xs text-slate-500">
+                      {new Date(item.downloaded_at).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <a
+                        href={api.downloadUrl(item.note_id)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#13294B] hover:underline"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Re-download
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form onSubmit={handleSaveProfile} className="bg-white border border-[#E5E0D5] rounded-2xl p-6 space-y-4">
+            <h2 className="font-editorial text-xl font-bold text-[#13294B]">Profile Information</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  value={profileForm.fullName}
+                  onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Roll Number</label>
+                <input
+                  type="text"
+                  value={profileForm.rollNumber}
+                  onChange={(e) => setProfileForm({ ...profileForm, rollNumber: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
+                <select
+                  value={profileForm.departmentId}
+                  onChange={(e) => setProfileForm({ ...profileForm, departmentId: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#DCD5C7] text-sm bg-white"
+                >
+                  <option value="">Select Department</option>
+                  {taxonomy.departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.code} — {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+                <select
+                  value={profileForm.semesterId}
+                  onChange={(e) => setProfileForm({ ...profileForm, semesterId: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#DCD5C7] text-sm bg-white"
+                >
+                  <option value="">Select Semester</option>
+                  {taxonomy.semesters.map((sem) => (
+                    <option key={sem.id} value={sem.id}>
+                      {sem.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Academic Bio</label>
+              <textarea
+                rows={3}
+                value={profileForm.bio}
+                onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+                className="w-full px-3.5 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-[#13294B] text-white text-sm font-semibold hover:bg-[#1E3D6E]"
+            >
+              Save Changes
+            </button>
+          </form>
+
+          <form onSubmit={handleChangePassword} className="bg-white border border-[#E5E0D5] rounded-2xl p-6 space-y-4 h-fit">
+            <h2 className="font-editorial text-xl font-bold text-[#13294B] inline-flex items-center gap-2">
+              <Lock className="w-4 h-4 text-[#0F766E]" />
+              Account Security
+            </h2>
+            <p className="text-xs text-slate-500">
+              Changing your password revokes your old JWT session token and issues a new rotated token.
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Current Password</label>
+              <input
+                type="password"
+                required
+                value={pwForm.currentPassword}
+                onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                className="w-full px-3.5 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">New Password</label>
+              <input
+                type="password"
+                required
+                value={pwForm.newPassword}
+                onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                className="w-full px-3.5 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+              />
+              <PasswordStrengthMeter password={pwForm.newPassword} />
+            </div>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-[#0F766E] text-white text-sm font-semibold hover:bg-[#0D635C]"
+            >
+              Update Password
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

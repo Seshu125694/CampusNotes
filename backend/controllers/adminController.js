@@ -1,0 +1,341 @@
+const db = require('../config/db');
+const { deleteStoredFile } = require('../services/storageService');
+const { logAudit } = require('../services/auditService');
+const { sanitizeText } = require('../middleware/validate');
+
+async function getAnalytics(_req, res) {
+  try {
+    const summary = await db.queryOne(`
+      SELECT
+        (SELECT COUNT(*) FROM students) AS totalStudents,
+        (SELECT COUNT(*) FROM students WHERE is_active = 1) AS activeStudents,
+        (SELECT COUNT(*) FROM notes) AS totalNotes,
+        (SELECT COUNT(*) FROM notes WHERE status = 'approved') AS approvedNotes,
+        (SELECT COUNT(*) FROM notes WHERE status = 'pending') AS pendingNotes,
+        (SELECT COUNT(*) FROM notes WHERE status = 'rejected') AS rejectedNotes,
+        (SELECT COALESCE(SUM(download_count), 0) FROM notes) AS totalDownloads,
+        (SELECT COUNT(*) FROM reviews) AS totalReviews,
+        (SELECT COUNT(*) FROM reports WHERE status = 'open') AS openReports
+    `);
+
+    const byDepartment = await db.query(`
+      SELECT d.code, d.name, COUNT(n.id) AS notesCount, COALESCE(SUM(n.download_count), 0) AS downloadsCount
+      FROM departments d
+      LEFT JOIN notes n ON n.department_id = d.id
+      GROUP BY d.id, d.code, d.name
+      ORDER BY notesCount DESC
+    `);
+
+    const byCategory = await db.query(`
+      SELECT c.name, c.slug, COUNT(n.id) AS notesCount
+      FROM categories c
+      LEFT JOIN notes n ON n.category_id = c.id
+      GROUP BY c.id, c.name, c.slug
+      ORDER BY notesCount DESC
+    `);
+
+    const topNotes = await db.query(`
+      SELECT n.id, n.title, n.download_count, n.file_type, sub.code AS subject_code
+      FROM notes n
+      JOIN subjects sub ON sub.id = n.subject_id
+      WHERE n.status = 'approved'
+      ORDER BY n.download_count DESC
+      LIMIT 5
+    `);
+
+    return res.json({
+      summary: {
+        totalStudents: Number(summary?.totalStudents || 0),
+        activeStudents: Number(summary?.activeStudents || 0),
+        totalNotes: Number(summary?.totalNotes || 0),
+        approvedNotes: Number(summary?.approvedNotes || 0),
+        pendingNotes: Number(summary?.pendingNotes || 0),
+        rejectedNotes: Number(summary?.rejectedNotes || 0),
+        totalDownloads: Number(summary?.totalDownloads || 0),
+        totalReviews: Number(summary?.totalReviews || 0),
+        openReports: Number(summary?.openReports || 0),
+      },
+      byDepartment,
+      byCategory,
+      topNotes,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load analytics' });
+  }
+}
+
+async function listStudents(_req, res) {
+  try {
+    const students = await db.query(`
+      SELECT s.id, s.full_name, s.email, s.roll_number, s.is_active, s.avatar_color, s.created_at,
+             d.code AS department_code, d.name AS department_name,
+             sem.label AS semester_label,
+             (SELECT COUNT(*) FROM notes n WHERE n.student_id = s.id) AS uploads_count
+      FROM students s
+      LEFT JOIN departments d ON d.id = s.department_id
+      LEFT JOIN semesters sem ON sem.id = s.semester_id
+      ORDER BY s.created_at DESC
+    `);
+    return res.json({ students });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to fetch students' });
+  }
+}
+
+async function toggleStudentStatus(req, res) {
+  try {
+    const studentId = Number(req.params.id);
+    const student = await db.queryOne('SELECT id, email, is_active FROM students WHERE id = ?', [studentId]);
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+    const nextStatus = student.is_active ? 0 : 1;
+    await db.execute('UPDATE students SET is_active = ? WHERE id = ?', [nextStatus, studentId]);
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: nextStatus ? 'STUDENT_ACTIVATED' : 'STUDENT_SUSPENDED',
+      targetType: 'student',
+      targetId: studentId,
+      details: student.email,
+      ipAddress: req.ip,
+    });
+    return res.json({ id: studentId, isActive: Boolean(nextStatus) });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update student status' });
+  }
+}
+
+async function listAllNotes(req, res) {
+  try {
+    const { status } = req.query;
+    const where = status && ['pending', 'approved', 'rejected'].includes(status) ? 'WHERE n.status = ?' : '';
+    const params = where ? [status] : [];
+
+    const notes = await db.query(
+      `SELECT n.*, s.full_name AS author_name, s.email AS author_email,
+              d.code AS department_code, sem.label AS semester_label,
+              sub.code AS subject_code, sub.name AS subject_name,
+              cat.name AS category_name
+       FROM notes n
+       JOIN students s ON s.id = n.student_id
+       JOIN departments d ON d.id = n.department_id
+       JOIN semesters sem ON sem.id = n.semester_id
+       JOIN subjects sub ON sub.id = n.subject_id
+       JOIN categories cat ON cat.id = n.category_id
+       ${where}
+       ORDER BY CASE WHEN n.status = 'pending' THEN 0 ELSE 1 END, n.created_at DESC`,
+      params
+    );
+
+    return res.json({ notes });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load moderation queue' });
+  }
+}
+
+async function approveNote(req, res) {
+  try {
+    const noteId = Number(req.params.id);
+    const note = await db.queryOne('SELECT id, student_id, title FROM notes WHERE id = ?', [noteId]);
+    if (!note) {
+      return res.status(404).json({ error: 'Note not found' });
+    }
+
+    await db.execute(
+      "UPDATE notes SET status = 'approved', rejection_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+      [noteId]
+    );
+
+    await db.execute(
+      'INSERT INTO notifications (student_id, title, message, type) VALUES (?, ?, ?, ?)',
+      [note.student_id, 'Note Approved', `Your note "${note.title}" has been approved and is now live.`, 'approval']
+    );
+
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'NOTE_APPROVED',
+      targetType: 'note',
+      targetId: noteId,
+      details: note.title,
+      ipAddress: req.ip,
+    });
+
+    return res.json({ id: noteId, status: 'approved' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to approve note' });
+  }
+}
+
+async function rejectNote(req, res) {
+  try {
+    const noteId = Number(req.params.id);
+    const { reason } = req.body || {};
+    const note = await db.queryOne('SELECT id, student_id, title FROM notes WHERE id = ?', [noteId]);
+    if (!note) {
+      return res.status(404).json({ error: 'Note not found' });
+    }
+
+    const rejectionReason = sanitizeText(reason, 255) || 'Does not meet academic formatting guidelines';
+    await db.execute(
+      "UPDATE notes SET status = 'rejected', rejection_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+      [rejectionReason, noteId]
+    );
+
+    await db.execute(
+      'INSERT INTO notifications (student_id, title, message, type) VALUES (?, ?, ?, ?)',
+      [note.student_id, 'Note Needs Revision', `"${note.title}" was rejected: ${rejectionReason}`, 'approval']
+    );
+
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'NOTE_REJECTED',
+      targetType: 'note',
+      targetId: noteId,
+      details: rejectionReason,
+      ipAddress: req.ip,
+    });
+
+    return res.json({ id: noteId, status: 'rejected', reason: rejectionReason });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to reject note' });
+  }
+}
+
+async function removeNote(req, res) {
+  try {
+    const noteId = Number(req.params.id);
+    const note = await db.queryOne('SELECT id, title, storage_key, storage_provider FROM notes WHERE id = ?', [noteId]);
+    if (!note) {
+      return res.status(404).json({ error: 'Note not found' });
+    }
+
+    await db.execute('DELETE FROM notes WHERE id = ?', [noteId]);
+    await deleteStoredFile(note.storage_key, note.storage_provider);
+
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'NOTE_REMOVED',
+      targetType: 'note',
+      targetId: noteId,
+      details: note.title,
+      ipAddress: req.ip,
+    });
+
+    return res.json({ message: 'Note permanently removed' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to delete note' });
+  }
+}
+
+async function createDepartment(req, res) {
+  try {
+    const { code, name, description } = req.body || {};
+    if (!code || !name) {
+      return res.status(400).json({ error: 'Department code and name are required' });
+    }
+
+    const normalizedCode = sanitizeText(code, 20).toUpperCase();
+    const existing = await db.queryOne('SELECT id FROM departments WHERE code = ?', [normalizedCode]);
+    if (existing) {
+      return res.status(409).json({ error: 'Department code already exists' });
+    }
+
+    const result = await db.execute(
+      'INSERT INTO departments (code, name, description) VALUES (?, ?, ?)',
+      [normalizedCode, sanitizeText(name, 120), sanitizeText(description, 500)]
+    );
+    const dept = await db.queryOne('SELECT * FROM departments WHERE id = ?', [result.insertId]);
+    return res.status(201).json({ department: dept });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to create department' });
+  }
+}
+
+async function createSubject(req, res) {
+  try {
+    const { departmentId, semesterId, code, name, credits } = req.body || {};
+    if (!departmentId || !semesterId || !code || !name) {
+      return res.status(400).json({ error: 'Department, semester, subject code, and name are required' });
+    }
+
+    const normalizedCode = sanitizeText(code, 20).toUpperCase();
+    const existing = await db.queryOne('SELECT id FROM subjects WHERE code = ?', [normalizedCode]);
+    if (existing) {
+      return res.status(409).json({ error: 'Subject code already exists' });
+    }
+
+    const result = await db.execute(
+      'INSERT INTO subjects (department_id, semester_id, code, name, credits) VALUES (?, ?, ?, ?, ?)',
+      [Number(departmentId), Number(semesterId), normalizedCode, sanitizeText(name, 150), credits ? Number(credits) : 4]
+    );
+    const subject = await db.queryOne('SELECT * FROM subjects WHERE id = ?', [result.insertId]);
+    return res.status(201).json({ subject });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to create subject' });
+  }
+}
+
+async function listReports(_req, res) {
+  try {
+    const reports = await db.query(`
+      SELECT r.*, n.title AS note_title, s.full_name AS reporter_name
+      FROM reports r
+      JOIN notes n ON n.id = r.note_id
+      JOIN students s ON s.id = r.student_id
+      ORDER BY CASE WHEN r.status = 'open' THEN 0 ELSE 1 END, r.created_at DESC
+    `);
+    return res.json({ reports });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load reports' });
+  }
+}
+
+async function resolveReport(req, res) {
+  try {
+    const reportId = Number(req.params.id);
+    const { status = 'resolved' } = req.body || {};
+    if (!['resolved', 'dismissed'].includes(status)) {
+      return res.status(400).json({ error: 'Status must be resolved or dismissed' });
+    }
+    await db.execute('UPDATE reports SET status = ? WHERE id = ?', [status, reportId]);
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: `REPORT_${status.toUpperCase()}`,
+      targetType: 'report',
+      targetId: reportId,
+      ipAddress: req.ip,
+    });
+    return res.json({ id: reportId, status });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update report' });
+  }
+}
+
+async function listAuditLogs(_req, res) {
+  try {
+    const logs = await db.query('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 60');
+    return res.json({ logs });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load audit logs' });
+  }
+}
+
+module.exports = {
+  getAnalytics,
+  listStudents,
+  toggleStudentStatus,
+  listAllNotes,
+  approveNote,
+  rejectNote,
+  removeNote,
+  createDepartment,
+  createSubject,
+  listReports,
+  resolveReport,
+  listAuditLogs,
+};

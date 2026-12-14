@@ -1,0 +1,25 @@
+const express = require('express');
+const adminController = require('../controllers/adminController');
+const { requireAdmin } = require('../middleware/auth');
+
+const router = express.Router();
+
+router.use(requireAdmin);
+
+router.get('/analytics', adminController.getAnalytics);
+router.get('/audit-logs', adminController.listAuditLogs);
+router.get('/students', adminController.listStudents);
+router.patch('/students/:id/toggle', adminController.toggleStudentStatus);
+
+router.get('/notes', adminController.listAllNotes);
+router.patch('/notes/:id/approve', adminController.approveNote);
+router.patch('/notes/:id/reject', adminController.rejectNote);
+router.delete('/notes/:id', adminController.removeNote);
+
+router.post('/departments', adminController.createDepartment);
+router.post('/subjects', adminController.createSubject);
+
+router.get('/reports', adminController.listReports);
+router.patch('/reports/:id', adminController.resolveReport);
+
+module.exports = router;

@@ -1,0 +1,13 @@
+{
+  "name": "campusnotes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CampusNotes unified full-stack college notes sharing platform (React + Express + SQLite/MySQL)",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build": "npm --prefix frontend run build",
+    "start": "node backend/server.js",
+    "dev": "node scripts/dev.js",
+    "test": "npm --prefix backend test"
+  }
+}

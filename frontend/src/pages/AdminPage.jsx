@@ -1,0 +1,548 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ShieldCheck,
+  Check,
+  X,
+  Trash2,
+  Users,
+  BarChart3,
+  BookOpen,
+  Flag,
+  Plus,
+  ShieldAlert,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { api } from '../services/api';
+
+export default function AdminPage() {
+  const { isAdmin, taxonomy, loadTaxonomy } = useAuth();
+  const { showToast } = useToast();
+  const [tab, setTab] = useState('moderation');
+  const [analytics, setAnalytics] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [newDept, setNewDept] = useState({ code: '', name: '', description: '' });
+  const [newSubject, setNewSubject] = useState({
+    departmentId: '1',
+    semesterId: '3',
+    code: '',
+    name: '',
+    credits: '4',
+  });
+
+  const loadAdminData = useCallback(async () => {
+    if (!isAdmin) return;
+    setLoading(true);
+    try {
+      const [analyticsRes, notesRes, studentsRes, reportsRes, auditRes] = await Promise.all([
+        api.get('/admin/analytics'),
+        api.get('/admin/notes'),
+        api.get('/admin/students'),
+        api.get('/admin/reports'),
+        api.get('/admin/audit-logs'),
+      ]);
+      setAnalytics(analyticsRes);
+      setNotes(notesRes.notes || []);
+      setStudents(studentsRes.students || []);
+      setReports(reportsRes.reports || []);
+      setAuditLogs(auditRes.logs || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    loadAdminData();
+  }, [loadAdminData]);
+
+  if (!isAdmin) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <p className="font-editorial text-2xl text-[#13294B]">Administrator access required.</p>
+        <Link to="/auth" className="inline-block mt-4 px-5 py-2 rounded-xl bg-[#13294B] text-white text-sm font-semibold">
+          Admin Sign In
+        </Link>
+      </div>
+    );
+  }
+
+  const handleApprove = async (id) => {
+    await api.patch(`/admin/notes/${id}/approve`, {});
+    showToast('Note approved and published.');
+    await loadAdminData();
+  };
+
+  const handleReject = async (id) => {
+    const reason = window.prompt('Reason for rejection:', 'Incomplete unit coverage or illegible scan');
+    if (reason === null) return;
+    await api.patch(`/admin/notes/${id}/reject`, { reason });
+    showToast('Note marked as rejected.', 'info');
+    await loadAdminData();
+  };
+
+  const handleDeleteNote = async (id) => {
+    await api.delete(`/admin/notes/${id}`);
+    showToast('Note permanently removed.');
+    await loadAdminData();
+  };
+
+  const handleToggleStudent = async (id) => {
+    await api.patch(`/admin/students/${id}/toggle`, {});
+    showToast('Student account status updated.');
+    await loadAdminData();
+  };
+
+  const handleResolveReport = async (id, status) => {
+    await api.patch(`/admin/reports/${id}`, { status });
+    showToast(`Report ${status}.`);
+    await loadAdminData();
+  };
+
+  const handleCreateDept = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/admin/departments', newDept);
+      setNewDept({ code: '', name: '', description: '' });
+      showToast('Department added.');
+      await loadTaxonomy();
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleCreateSubject = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/admin/subjects', newSubject);
+      setNewSubject({ ...newSubject, code: '', name: '' });
+      showToast('Subject added.');
+      await loadTaxonomy();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const s = analytics?.summary || {};
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F766E]">
+            <ShieldCheck className="w-4 h-4" /> Admin Command Center
+          </div>
+          <h1 className="font-editorial text-3xl font-bold text-[#13294B] mt-1">
+            Platform Moderation, Analytics &amp; Security
+          </h1>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-7 animate-fade-up">
+        <div className="bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-2xl p-4 shadow-md shadow-amber-500/20 hover:-translate-y-0.5 transition-transform">
+          <p className="text-xs font-bold uppercase tracking-wider text-amber-100">Pending Review</p>
+          <p className="text-3xl font-extrabold mt-1">{s.pendingNotes ?? 0}</p>
+        </div>
+        <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md shadow-emerald-500/20 hover:-translate-y-0.5 transition-transform">
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">Approved Notes</p>
+          <p className="text-3xl font-extrabold mt-1">{s.approvedNotes ?? 0}</p>
+        </div>
+        <div className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl p-4 shadow-md shadow-indigo-500/20 hover:-translate-y-0.5 transition-transform">
+          <p className="text-xs font-bold uppercase tracking-wider text-indigo-100">Total Downloads</p>
+          <p className="text-3xl font-extrabold mt-1">{s.totalDownloads ?? 0}</p>
+        </div>
+        <div className="bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-4 shadow-md shadow-blue-500/20 hover:-translate-y-0.5 transition-transform">
+          <p className="text-xs font-bold uppercase tracking-wider text-sky-100">Active Students</p>
+          <p className="text-3xl font-extrabold mt-1">{s.activeStudents ?? 0}</p>
+        </div>
+        <div className="bg-gradient-to-br from-rose-500 to-pink-600 text-white rounded-2xl p-4 shadow-md shadow-rose-500/20 hover:-translate-y-0.5 transition-transform">
+          <p className="text-xs font-bold uppercase tracking-wider text-rose-100">Open Reports</p>
+          <p className="text-3xl font-extrabold mt-1">{s.openReports ?? 0}</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-6">
+        {[
+          { id: 'moderation', label: `Notes Moderation (${notes.filter((n) => n.status === 'pending').length} pending)`, icon: BookOpen },
+          { id: 'analytics', label: 'Analytics & Insights', icon: BarChart3 },
+          { id: 'students', label: 'Student Accounts', icon: Users },
+          { id: 'taxonomy', label: 'Departments & Subjects', icon: Plus },
+          { id: 'reports', label: `Content Reports (${reports.filter((r) => r.status === 'open').length})`, icon: Flag },
+          { id: 'audit', label: `Security Audit Logs (${auditLogs.length})`, icon: ShieldAlert },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                tab === item.id
+                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+                  : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {loading ? (
+        <div className="h-56 bg-white border border-[#E5E0D5] rounded-2xl animate-pulse" />
+      ) : tab === 'moderation' ? (
+        <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Note &amp; Author</th>
+                <th className="px-5 py-3">Course</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F0ECE3]">
+              {notes.map((n) => (
+                <tr key={n.id} className="hover:bg-[#FAF8F4]/60">
+                  <td className="px-5 py-3.5">
+                    <Link to={`/notes/${n.id}`} className="font-semibold text-slate-900 hover:underline">
+                      {n.title}
+                    </Link>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      By {n.author_name} ({n.file_type}) • {n.download_count} downloads
+                    </p>
+                  </td>
+                  <td className="px-5 py-3.5 text-xs">
+                    <span className="font-code font-semibold text-[#13294B]">{n.subject_code}</span>
+                    <span className="text-slate-500 block">{n.department_code} • Unit {n.unit_number}</span>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-full capitalize ${
+                        n.status === 'approved'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : n.status === 'pending'
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      {n.status}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                    {n.status !== 'approved' && (
+                      <button
+                        type="button"
+                        onClick={() => handleApprove(n.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                      >
+                        <Check className="w-3.5 h-3.5" /> Approve
+                      </button>
+                    )}
+                    {n.status !== 'rejected' && (
+                      <button
+                        type="button"
+                        onClick={() => handleReject(n.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-semibold hover:bg-amber-200"
+                      >
+                        <X className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteNote(n.id)}
+                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 inline-flex items-center"
+                      title="Delete permanently"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : tab === 'analytics' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white border border-[#E5E0D5] rounded-2xl p-6">
+            <h3 className="font-editorial text-xl font-bold text-[#13294B] mb-4">
+              Activity by Department
+            </h3>
+            <div className="space-y-4">
+              {(analytics?.byDepartment || []).map((dept) => {
+                const max = Math.max(...(analytics?.byDepartment || []).map((d) => Number(d.downloadsCount) || 1), 1);
+                const pct = Math.round(((Number(dept.downloadsCount) || 0) / max) * 100);
+                return (
+                  <div key={dept.code}>
+                    <div className="flex justify-between text-xs font-semibold mb-1">
+                      <span>{dept.code} — {dept.name}</span>
+                      <span className="text-slate-600">
+                        {dept.notesCount} notes • {dept.downloadsCount} downloads
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-[#EFECE4] overflow-hidden">
+                      <div className="h-full bg-[#13294B] rounded-full" style={{ width: `${Math.max(pct, 6)}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E5E0D5] rounded-2xl p-6">
+            <h3 className="font-editorial text-xl font-bold text-[#13294B] mb-4">
+              Most Downloaded Resources
+            </h3>
+            <div className="space-y-3">
+              {(analytics?.topNotes || []).map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between p-3 rounded-xl bg-[#FAF8F4] border border-[#EFECE4]"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-6 h-6 rounded-full bg-[#13294B] text-white text-xs font-bold flex items-center justify-center">
+                      {idx + 1}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800 line-clamp-1">{item.title}</p>
+                      <p className="text-xs font-code text-slate-500">{item.subject_code} • {item.file_type}</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-bold text-[#0F766E]">{item.download_count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : tab === 'students' ? (
+        <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Student</th>
+                <th className="px-5 py-3">Roll &amp; Dept</th>
+                <th className="px-5 py-3">Uploads</th>
+                <th className="px-5 py-3">Account</th>
+                <th className="px-5 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F0ECE3]">
+              {students.map((st) => (
+                <tr key={st.id}>
+                  <td className="px-5 py-3.5">
+                    <p className="font-semibold text-slate-900">{st.full_name}</p>
+                    <p className="text-xs text-slate-500">{st.email}</p>
+                  </td>
+                  <td className="px-5 py-3.5 text-xs">
+                    <span className="font-code">{st.roll_number || '—'}</span> • {st.department_code || 'Unassigned'}
+                  </td>
+                  <td className="px-5 py-3.5 text-sm font-semibold">{st.uploads_count}</td>
+                  <td className="px-5 py-3.5">
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                        st.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      {st.is_active ? 'Active' : 'Suspended'}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStudent(st.id)}
+                      className="px-3 py-1.5 rounded-lg border border-[#E5E0D5] text-xs font-semibold hover:bg-[#FAF8F4]"
+                    >
+                      {st.is_active ? 'Suspend' : 'Activate'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : tab === 'taxonomy' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form onSubmit={handleCreateDept} className="bg-white border border-[#E5E0D5] rounded-2xl p-6 space-y-4">
+            <h3 className="font-editorial text-xl font-bold text-[#13294B]">Add Department</h3>
+            <div className="grid grid-cols-3 gap-3">
+              <input
+                type="text"
+                required
+                placeholder="Code (e.g. IT)"
+                value={newDept.code}
+                onChange={(e) => setNewDept({ ...newDept, code: e.target.value })}
+                className="px-3 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Department Name"
+                value={newDept.name}
+                onChange={(e) => setNewDept({ ...newDept, name: e.target.value })}
+                className="col-span-2 px-3 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+              />
+            </div>
+            <input
+              type="text"
+              placeholder="Short description"
+              value={newDept.description}
+              onChange={(e) => setNewDept({ ...newDept, description: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+            />
+            <button type="submit" className="px-4 py-2 rounded-xl bg-[#13294B] text-white text-xs font-semibold">
+              Create Department
+            </button>
+          </form>
+
+          <form onSubmit={handleCreateSubject} className="bg-white border border-[#E5E0D5] rounded-2xl p-6 space-y-4">
+            <h3 className="font-editorial text-xl font-bold text-[#13294B]">Add Subject</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={newSubject.departmentId}
+                onChange={(e) => setNewSubject({ ...newSubject, departmentId: e.target.value })}
+                className="px-3 py-2 rounded-xl border border-[#DCD5C7] text-sm bg-white"
+              >
+                {taxonomy.departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.code}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={newSubject.semesterId}
+                onChange={(e) => setNewSubject({ ...newSubject, semesterId: e.target.value })}
+                className="px-3 py-2 rounded-xl border border-[#DCD5C7] text-sm bg-white"
+              >
+                {taxonomy.semesters.map((sem) => (
+                  <option key={sem.id} value={sem.id}>
+                    {sem.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <input
+                type="text"
+                required
+                placeholder="CS701"
+                value={newSubject.code}
+                onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value })}
+                className="px-3 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Subject Title"
+                value={newSubject.name}
+                onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })}
+                className="col-span-2 px-3 py-2 rounded-xl border border-[#DCD5C7] text-sm"
+              />
+            </div>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-[#0F766E] text-white text-xs font-semibold">
+              Create Subject
+            </button>
+          </form>
+        </div>
+      ) : tab === 'reports' ? (
+        <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
+          {reports.length === 0 ? (
+            <p className="p-8 text-center text-sm text-slate-500">No content reports filed.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-5 py-3">Reported Resource</th>
+                  <th className="px-5 py-3">Reason</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0ECE3]">
+                {reports.map((rep) => (
+                  <tr key={rep.id}>
+                    <td className="px-5 py-3.5">
+                      <Link to={`/notes/${rep.note_id}`} className="font-semibold text-slate-900 hover:underline">
+                        {rep.note_title}
+                      </Link>
+                      <p className="text-xs text-slate-500">Reported by {rep.reporter_name}</p>
+                    </td>
+                    <td className="px-5 py-3.5 text-xs">
+                      <p className="font-semibold text-slate-800">{rep.reason}</p>
+                      <p className="text-slate-500">{rep.details}</p>
+                    </td>
+                    <td className="px-5 py-3.5 capitalize text-xs font-semibold">{rep.status}</td>
+                    <td className="px-5 py-3.5 text-right space-x-2">
+                      {rep.status === 'open' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleResolveReport(rep.id, 'resolved')}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+                          >
+                            Resolve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResolveReport(rep.id, 'dismissed')}
+                            className="px-2.5 py-1 rounded-lg border border-[#E5E0D5] text-xs font-semibold"
+                          >
+                            Dismiss
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : (
+        <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Event</th>
+                <th className="px-5 py-3">Actor</th>
+                <th className="px-5 py-3">Details</th>
+                <th className="px-5 py-3">Timestamp</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F0ECE3]">
+              {auditLogs.map((log) => (
+                <tr key={log.id} className="hover:bg-[#FAF8F4]/70">
+                  <td className="px-5 py-3 font-code text-xs font-semibold text-[#13294B]">
+                    <span
+                      className={`px-2 py-0.5 rounded ${
+                        log.action.includes('FAILED') || log.action.includes('BLOCKED')
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'bg-[#13294B]/8 text-[#13294B]'
+                      }`}
+                    >
+                      {log.action}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-xs">
+                    <span className="font-semibold text-slate-800">{log.actor_email}</span>
+                    <span className="text-slate-500 ml-1">({log.actor_role})</span>
+                  </td>
+                  <td className="px-5 py-3 text-xs text-slate-600">{log.details || '—'}</td>
+                  <td className="px-5 py-3 text-xs text-slate-500">
+                    {new Date(log.created_at).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

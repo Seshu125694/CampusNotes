@@ -1,0 +1,447 @@
+const bcrypt = require('bcryptjs');
+const db = require('../config/db');
+const { signToken, revokeToken } = require('../middleware/auth');
+const { sanitizeText, isValidEmail, validatePasswordStrength } = require('../middleware/validate');
+const { logAudit } = require('../services/auditService');
+
+// In-memory brute-force protection per email
+const failedLoginTracker = new Map();
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_MS = 3 * 60 * 1000;
+
+function checkLockout(email) {
+  const rec = failedLoginTracker.get(email);
+  if (!rec) return null;
+  if (rec.lockedUntil && Date.now() < rec.lockedUntil) {
+    return Math.max(1, Math.ceil((rec.lockedUntil - Date.now()) / 1000));
+  }
+  if (rec.lockedUntil && Date.now() >= rec.lockedUntil) {
+    failedLoginTracker.delete(email);
+  }
+  return null;
+}
+
+function recordFailedLogin(email) {
+  const rec = failedLoginTracker.get(email) || { count: 0, lockedUntil: 0 };
+  rec.count += 1;
+  if (rec.count >= MAX_FAILED_ATTEMPTS) {
+    rec.lockedUntil = Date.now() + LOCKOUT_MS;
+  }
+  failedLoginTracker.set(email, rec);
+  return rec;
+}
+
+function clearFailedLogin(email) {
+  failedLoginTracker.delete(email);
+}
+
+function sanitizeStudent(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    rollNumber: row.roll_number,
+    departmentId: row.department_id,
+    departmentCode: row.department_code || null,
+    departmentName: row.department_name || null,
+    semesterId: row.semester_id,
+    semesterLabel: row.semester_label || null,
+    bio: row.bio || '',
+    avatarColor: row.avatar_color || '#2563EB',
+    isActive: Boolean(row.is_active),
+    role: 'student',
+    createdAt: row.created_at,
+  };
+}
+
+async function register(req, res) {
+  try {
+    const { fullName, email, password, rollNumber, departmentId, semesterId, bio } = req.body || {};
+
+    const cleanName = sanitizeText(fullName, 120);
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+
+    if (!cleanName || !normalizedEmail || !password) {
+      return res.status(400).json({ error: 'Full name, email, and password are required' });
+    }
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid college email address' });
+    }
+
+    const pwError = validatePasswordStrength(password);
+    if (pwError) {
+      return res.status(400).json({ error: pwError });
+    }
+
+    const existing = await db.queryOne('SELECT id FROM students WHERE email = ?', [normalizedEmail]);
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+
+    const cleanRoll = rollNumber ? sanitizeText(rollNumber, 40) : null;
+    if (cleanRoll) {
+      const existingRoll = await db.queryOne('SELECT id FROM students WHERE roll_number = ?', [cleanRoll]);
+      if (existingRoll) {
+        return res.status(409).json({ error: 'Roll number is already registered' });
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const colors = ['#2563EB', '#0F766E', '#7C3AED', '#B45309', '#BE123C'];
+    const avatarColor = colors[Math.floor(Math.random() * colors.length)];
+
+    const result = await db.execute(
+      `INSERT INTO students (full_name, email, password_hash, roll_number, department_id, semester_id, bio, avatar_color)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        cleanName,
+        normalizedEmail,
+        passwordHash,
+        cleanRoll,
+        departmentId ? Number(departmentId) : null,
+        semesterId ? Number(semesterId) : null,
+        sanitizeText(bio, 500),
+        avatarColor,
+      ]
+    );
+
+    const student = await db.queryOne(
+      `SELECT s.*, d.code AS department_code, d.name AS department_name, sem.label AS semester_label
+       FROM students s
+       LEFT JOIN departments d ON d.id = s.department_id
+       LEFT JOIN semesters sem ON sem.id = s.semester_id
+       WHERE s.id = ?`,
+      [result.insertId]
+    );
+
+    const token = signToken({ id: student.id, email: student.email, role: 'student' });
+
+    await logAudit({
+      actorEmail: student.email,
+      actorRole: 'student',
+      action: 'STUDENT_REGISTER',
+      targetType: 'student',
+      targetId: student.id,
+      details: `Registered student account (${cleanRoll || 'no roll'})`,
+      ipAddress: req.ip,
+    });
+
+    return res.status(201).json({
+      token,
+      user: sanitizeStudent(student),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Registration failed' });
+  }
+}
+
+async function login(req, res) {
+  try {
+    const { email, password, role } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const lockRemaining = checkLockout(normalizedEmail);
+    if (lockRemaining) {
+      return res.status(423).json({
+        error: `Account temporarily locked due to failed attempts. Try again in ${lockRemaining}s.`,
+      });
+    }
+
+    if (role === 'admin') {
+      const admin = await db.queryOne('SELECT * FROM admins WHERE email = ?', [normalizedEmail]);
+      if (!admin || !(await bcrypt.compare(password, admin.password_hash))) {
+        recordFailedLogin(normalizedEmail);
+        await logAudit({
+          actorEmail: normalizedEmail,
+          actorRole: 'admin',
+          action: 'LOGIN_FAILED',
+          details: 'Invalid admin credentials',
+          ipAddress: req.ip,
+        });
+        return res.status(401).json({ error: 'Invalid admin credentials' });
+      }
+      clearFailedLogin(normalizedEmail);
+      const token = signToken({ id: admin.id, email: admin.email, role: admin.role || 'admin' });
+      await logAudit({
+        actorEmail: admin.email,
+        actorRole: admin.role || 'admin',
+        action: 'ADMIN_LOGIN',
+        targetType: 'admin',
+        targetId: admin.id,
+        details: 'Admin authenticated',
+        ipAddress: req.ip,
+      });
+      return res.json({
+        token,
+        user: {
+          id: admin.id,
+          fullName: admin.full_name,
+          email: admin.email,
+          role: admin.role || 'admin',
+          isAdmin: true,
+        },
+      });
+    }
+
+    const student = await db.queryOne(
+      `SELECT s.*, d.code AS department_code, d.name AS department_name, sem.label AS semester_label
+       FROM students s
+       LEFT JOIN departments d ON d.id = s.department_id
+       LEFT JOIN semesters sem ON sem.id = s.semester_id
+       WHERE s.email = ?`,
+      [normalizedEmail]
+    );
+
+    if (!student) {
+      const admin = await db.queryOne('SELECT * FROM admins WHERE email = ?', [normalizedEmail]);
+      if (admin && (await bcrypt.compare(password, admin.password_hash))) {
+        clearFailedLogin(normalizedEmail);
+        const token = signToken({ id: admin.id, email: admin.email, role: admin.role || 'admin' });
+        await logAudit({
+          actorEmail: admin.email,
+          actorRole: admin.role || 'admin',
+          action: 'ADMIN_LOGIN',
+          targetType: 'admin',
+          targetId: admin.id,
+          ipAddress: req.ip,
+        });
+        return res.json({
+          token,
+          user: {
+            id: admin.id,
+            fullName: admin.full_name,
+            email: admin.email,
+            role: admin.role || 'admin',
+            isAdmin: true,
+          },
+        });
+      }
+      recordFailedLogin(normalizedEmail);
+      await logAudit({
+        actorEmail: normalizedEmail,
+        actorRole: 'guest',
+        action: 'LOGIN_FAILED',
+        details: 'Unknown account',
+        ipAddress: req.ip,
+      });
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    if (!student.is_active) {
+      return res.status(403).json({ error: 'Your student account has been deactivated by an administrator' });
+    }
+
+    const valid = await bcrypt.compare(password, student.password_hash);
+    if (!valid) {
+      const rec = recordFailedLogin(normalizedEmail);
+      await logAudit({
+        actorEmail: normalizedEmail,
+        actorRole: 'student',
+        action: 'LOGIN_FAILED',
+        details: `Wrong password (attempt ${rec.count}/${MAX_FAILED_ATTEMPTS})`,
+        ipAddress: req.ip,
+      });
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    clearFailedLogin(normalizedEmail);
+    const token = signToken({ id: student.id, email: student.email, role: 'student' });
+    await logAudit({
+      actorEmail: student.email,
+      actorRole: 'student',
+      action: 'STUDENT_LOGIN',
+      targetType: 'student',
+      targetId: student.id,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      token,
+      user: sanitizeStudent(student),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Login failed' });
+  }
+}
+
+async function logout(req, res) {
+  revokeToken(req.token);
+  await logAudit({
+    actorEmail: req.user?.email || 'unknown',
+    actorRole: req.user?.role || 'guest',
+    action: 'LOGOUT',
+    ipAddress: req.ip,
+  });
+  return res.json({ message: 'Logged out successfully' });
+}
+
+async function changePassword(req, res) {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required' });
+    }
+
+    const pwError = validatePasswordStrength(newPassword);
+    if (pwError) {
+      return res.status(400).json({ error: pwError });
+    }
+
+    const table = req.user.role === 'student' ? 'students' : 'admins';
+    const account = await db.queryOne(`SELECT id, email, password_hash FROM ${table} WHERE id = ?`, [req.user.id]);
+    if (!account) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+
+    const valid = await bcrypt.compare(currentPassword, account.password_hash);
+    if (!valid) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await db.execute(`UPDATE ${table} SET password_hash = ? WHERE id = ?`, [newHash, account.id]);
+
+    // Revoke current JWT and issue a fresh token
+    revokeToken(req.token);
+    const newToken = signToken({ id: account.id, email: account.email, role: req.user.role });
+
+    await logAudit({
+      actorEmail: account.email,
+      actorRole: req.user.role,
+      action: 'PASSWORD_CHANGED',
+      targetType: req.user.role === 'student' ? 'student' : 'admin',
+      targetId: account.id,
+      details: 'Password updated & previous token revoked',
+      ipAddress: req.ip,
+    });
+
+    return res.json({ message: 'Password updated securely.', token: newToken });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to change password' });
+  }
+}
+
+async function getProfile(req, res) {
+  try {
+    if (req.user.role !== 'student') {
+      const admin = await db.queryOne('SELECT id, full_name, email, role, created_at FROM admins WHERE id = ?', [req.user.id]);
+      if (!admin) return res.status(404).json({ error: 'Admin account not found' });
+      return res.json({
+        user: {
+          id: admin.id,
+          fullName: admin.full_name,
+          email: admin.email,
+          role: admin.role,
+          isAdmin: true,
+          createdAt: admin.created_at,
+        },
+      });
+    }
+
+    const student = await db.queryOne(
+      `SELECT s.*, d.code AS department_code, d.name AS department_name, sem.label AS semester_label
+       FROM students s
+       LEFT JOIN departments d ON d.id = s.department_id
+       LEFT JOIN semesters sem ON sem.id = s.semester_id
+       WHERE s.id = ?`,
+      [req.user.id]
+    );
+
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const stats = await db.queryOne(
+      `SELECT
+        (SELECT COUNT(*) FROM notes WHERE student_id = ?) AS uploadsCount,
+        (SELECT COALESCE(SUM(download_count), 0) FROM notes WHERE student_id = ?) AS totalDownloadsReceived,
+        (SELECT COUNT(*) FROM bookmarks WHERE student_id = ?) AS bookmarksCount,
+        (SELECT COUNT(*) FROM downloads WHERE student_id = ?) AS downloadsHistoryCount`,
+      [student.id, student.id, student.id, student.id]
+    );
+
+    return res.json({
+      user: sanitizeStudent(student),
+      stats: {
+        uploadsCount: Number(stats?.uploadsCount || 0),
+        totalDownloadsReceived: Number(stats?.totalDownloadsReceived || 0),
+        bookmarksCount: Number(stats?.bookmarksCount || 0),
+        downloadsHistoryCount: Number(stats?.downloadsHistoryCount || 0),
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load profile' });
+  }
+}
+
+async function updateProfile(req, res) {
+  try {
+    if (req.user.role !== 'student') {
+      return res.status(403).json({ error: 'Only students can update student profiles' });
+    }
+    const { fullName, rollNumber, departmentId, semesterId, bio } = req.body || {};
+
+    await db.execute(
+      `UPDATE students
+       SET full_name = COALESCE(?, full_name),
+           roll_number = COALESCE(?, roll_number),
+           department_id = ?,
+           semester_id = ?,
+           bio = COALESCE(?, bio)
+       WHERE id = ?`,
+      [
+        fullName ? sanitizeText(fullName, 120) : null,
+        rollNumber ? sanitizeText(rollNumber, 40) : null,
+        departmentId ? Number(departmentId) : null,
+        semesterId ? Number(semesterId) : null,
+        bio !== undefined ? sanitizeText(bio, 500) : null,
+        req.user.id,
+      ]
+    );
+
+    return getProfile(req, res);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update profile' });
+  }
+}
+
+async function getNotifications(req, res) {
+  try {
+    if (req.user.role !== 'student') {
+      return res.json({ notifications: [] });
+    }
+    const rows = await db.query(
+      'SELECT * FROM notifications WHERE student_id = ? ORDER BY created_at DESC LIMIT 20',
+      [req.user.id]
+    );
+    return res.json({ notifications: rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to fetch notifications' });
+  }
+}
+
+async function markNotificationsRead(req, res) {
+  try {
+    if (req.user.role === 'student') {
+      await db.execute('UPDATE notifications SET is_read = 1 WHERE student_id = ?', [req.user.id]);
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update notifications' });
+  }
+}
+
+module.exports = {
+  register,
+  login,
+  logout,
+  changePassword,
+  getProfile,
+  updateProfile,
+  getNotifications,
+  markNotificationsRead,
+};

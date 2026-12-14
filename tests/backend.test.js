@@ -1,0 +1,365 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const os = require('node:os');
+const { createRequire } = require('node:module');
+const path = require('node:path');
+const backendRequire = createRequire(path.join(__dirname, '..', 'backend', 'package.json'));
+const {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} = backendRequire('@aws-sdk/client-s3');
+const { prepareApp } = require('../backend/app');
+const db = require('../backend/config/db');
+const env = require('../backend/config/env');
+const storageService = require('../backend/services/storageService');
+
+let server;
+let baseUrl;
+
+test.before(async () => {
+  const app = await prepareApp();
+  await new Promise((resolve) => {
+    server = http.createServer(app);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      baseUrl = `http://127.0.0.1:${port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  await db.closeDatabase();
+});
+
+test('S3 storage uploads, reads, and deletes private objects', async () => {
+  const originalProvider = env.storageProvider;
+  const originalBucket = env.awsBucketName;
+  const originalSend = S3Client.prototype.send;
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'campusnotes-s3-'));
+  const tempFile = path.join(tempDir, 'note.pdf');
+  const contents = Buffer.from('%PDF-test');
+  const commands = [];
+
+  fs.writeFileSync(tempFile, contents);
+  env.storageProvider = 's3';
+  env.awsBucketName = 'campusnotes-test';
+  S3Client.prototype.send = async function (command) {
+    commands.push(command);
+    if (command instanceof GetObjectCommand) {
+      if (command.input.Key === 'missing.pdf') {
+        const error = new Error('The specified key does not exist');
+        error.name = 'NoSuchKey';
+        throw error;
+      }
+      return { Body: { transformToByteArray: async () => contents } };
+    }
+    return {};
+  };
+
+  try {
+    env.awsBucketName = '';
+    assert.throws(storageService.validateStorageConfiguration, /AWS_BUCKET_NAME/);
+    env.awsBucketName = 'campusnotes-test';
+
+    await storageService.storeUploadedFile(tempFile, 'notes/test.pdf', 'application/pdf');
+    const storedContents = await storageService.getStoredFile('s3', 'notes/test.pdf');
+    const missingFile = await storageService.getStoredFile('s3', 'missing.pdf');
+    await storageService.deleteStoredFile('notes/test.pdf', 's3');
+
+    assert.deepEqual(storedContents, contents);
+    assert.equal(missingFile, null);
+    assert.deepEqual(
+      commands.map((command) => command.constructor),
+      [PutObjectCommand, GetObjectCommand, GetObjectCommand, DeleteObjectCommand]
+    );
+    assert.ok(commands.every((command) => command.input.Bucket === 'campusnotes-test'));
+    assert.deepEqual(
+      commands.map((command) => command.input.Key),
+      ['notes/test.pdf', 'notes/test.pdf', 'missing.pdf', 'notes/test.pdf']
+    );
+    assert.deepEqual(commands[0].input.Body, contents);
+  } finally {
+    S3Client.prototype.send = originalSend;
+    env.storageProvider = originalProvider;
+    env.awsBucketName = originalBucket;
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('S3-backed note uploads can preview, download, and delete', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  assert.equal(loginRes.status, 200);
+  const { token } = await loginRes.json();
+  const taxonomyRes = await fetch(`${baseUrl}/api/notes/taxonomy`);
+  const taxonomy = await taxonomyRes.json();
+  const subject = taxonomy.subjects.find((item) => item.code === 'AIML301');
+  const semester = taxonomy.semesters.find((item) => item.id === subject.semester_id);
+  const category = taxonomy.categories.find((item) => item.slug === 'lecture-notes');
+
+  const originalProvider = env.storageProvider;
+  const originalBucket = env.awsBucketName;
+  const originalSend = S3Client.prototype.send;
+  const commands = [];
+  const contents = Buffer.from(`%PDF-1.4\nS3 round-trip test ${Date.now()}-${Math.random()}\n%%EOF`);
+  const title = `S3 storage integration test ${Date.now()}`;
+  let noteId;
+  env.storageProvider = 's3';
+  env.awsBucketName = 'campusnotes-test';
+  S3Client.prototype.send = async function (command) {
+    commands.push(command);
+    if (command instanceof GetObjectCommand) {
+      return { Body: { transformToByteArray: async () => contents } };
+    }
+    return {};
+  };
+
+  try {
+    const form = new FormData();
+    form.append('title', title);
+    form.append('departmentId', String(subject.department_id));
+    form.append('semesterId', String(semester.id));
+    form.append('subjectId', String(subject.id));
+    form.append('categoryId', String(category.id));
+    form.append('file', new Blob([contents], { type: 'application/pdf' }), 's3-test.pdf');
+
+    const uploadRes = await fetch(`${baseUrl}/api/notes`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    assert.equal(uploadRes.status, 201);
+    const { note } = await uploadRes.json();
+    noteId = note.id;
+    assert.equal(note.storageProvider, 's3');
+
+    const previewRes = await fetch(`${baseUrl}/api/notes/${note.id}/preview`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(previewRes.status, 200);
+    assert.deepEqual(Buffer.from(await previewRes.arrayBuffer()), contents);
+
+    const downloadRes = await fetch(`${baseUrl}/api/notes/${note.id}/download`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(downloadRes.status, 200);
+    assert.deepEqual(Buffer.from(await downloadRes.arrayBuffer()), contents);
+
+    const deleteRes = await fetch(`${baseUrl}/api/notes/${note.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(deleteRes.status, 200);
+    noteId = null;
+    assert.ok(commands.some((command) => command instanceof PutObjectCommand));
+    assert.equal(commands.filter((command) => command instanceof GetObjectCommand).length, 2);
+    assert.ok(commands.some((command) => command instanceof DeleteObjectCommand));
+  } finally {
+    if (noteId) {
+      try {
+        const cleanupRes = await fetch(`${baseUrl}/api/notes/${noteId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!cleanupRes.ok && cleanupRes.status !== 404) {
+          throw new Error(`Unexpected cleanup response: ${cleanupRes.status}`);
+        }
+      } catch (cleanupErr) {
+        console.error('Failed to clean up S3 storage test note:', cleanupErr);
+      }
+    }
+    S3Client.prototype.send = originalSend;
+    env.storageProvider = originalProvider;
+    env.awsBucketName = originalBucket;
+  }
+});
+
+test('GET /api/health returns ok with rate-limit headers', async () => {
+  const res = await fetch(`${baseUrl}/api/health`);
+  assert.equal(res.status, 200);
+  assert.ok(res.headers.get('x-ratelimit-limit'));
+  const data = await res.json();
+  assert.equal(data.status, 'ok');
+});
+
+test('GET /api/notes returns seeded approved notes and PDF preview streams inline', async () => {
+  const res = await fetch(`${baseUrl}/api/notes`);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.ok(Array.isArray(data.notes) && data.notes.length >= 6);
+  assert.ok(data.notes.every((n) => n.status === 'approved'));
+
+  const previewRes = await fetch(`${baseUrl}/api/notes/1/preview`);
+  assert.equal(previewRes.status, 200);
+  assert.equal(previewRes.headers.get('content-type'), 'application/pdf');
+});
+
+test('AI, machine learning, and deep learning courses include sample resources', async () => {
+  const taxonomyRes = await fetch(`${baseUrl}/api/notes/taxonomy`);
+  assert.equal(taxonomyRes.status, 200);
+  const taxonomy = await taxonomyRes.json();
+  const courses = [
+    ['CS166', 'Reinforcement Learning'],
+    ['AIML301', 'Machine Learning'],
+    ['AIML401', 'Deep Learning'],
+  ];
+
+  for (const [code, name] of courses) {
+    const subject = taxonomy.subjects.find((item) => item.code === code);
+    assert.ok(subject, `${name} should be available in the subject filters`);
+
+    const notesRes = await fetch(`${baseUrl}/api/notes?subjectId=${subject.id}`);
+    assert.equal(notesRes.status, 200);
+    const { notes } = await notesRes.json();
+    assert.ok(notes.length > 0, `${name} should have a sample resource`);
+
+    const previewRes = await fetch(`${baseUrl}/api/notes/${notes[0].id}/preview`);
+    assert.equal(previewRes.status, 200);
+    assert.equal(previewRes.headers.get('content-type'), 'application/pdf');
+  }
+});
+
+test('Registration enforces strong password rules', async () => {
+  const weakRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Test Student',
+      email: 'weakpw@campusnotes.edu',
+      password: 'password',
+    }),
+  });
+  assert.equal(weakRes.status, 400);
+  const weakData = await weakRes.json();
+  assert.match(weakData.error, /uppercase/i);
+});
+
+test('Upload blocks spoofed executable disguised as .pdf via magic-byte check', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  const { token } = await loginRes.json();
+
+  const form = new FormData();
+  form.append('title', 'Spoofed PDF Test');
+  form.append('departmentId', '1');
+  form.append('semesterId', '3');
+  form.append('subjectId', '1');
+  form.append('categoryId', '1');
+  form.append('file', new Blob(['#!/bin/sh\necho malicious'], { type: 'application/pdf' }), 'fake.pdf');
+
+  const uploadRes = await fetch(`${baseUrl}/api/notes`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  assert.equal(uploadRes.status, 400);
+  const uploadData = await uploadRes.json();
+  assert.match(uploadData.error, /signature/i);
+});
+
+test('Student discussions, AI flashcards, and admin audit logs work end-to-end', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  const { token } = await loginRes.json();
+
+  // Peer discussions
+  const discList = await fetch(`${baseUrl}/api/notes/1/discussions`);
+  assert.equal(discList.status, 200);
+  const discData = await discList.json();
+  assert.ok(discData.discussions.length >= 1);
+
+  // AI studio summary + flashcards + quiz
+  const aiRes = await fetch(`${baseUrl}/api/ai/summarize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ noteId: 1 }),
+  });
+  assert.equal(aiRes.status, 200);
+  const aiData = await aiRes.json();
+  assert.ok(Array.isArray(aiData.flashcards) && aiData.flashcards.length >= 2);
+  assert.ok(Array.isArray(aiData.mcqs) && aiData.mcqs.length >= 2);
+
+  // Bookmark toggle round-trip
+  const bmRes = await fetch(`${baseUrl}/api/notes/2/bookmark`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(bmRes.status, 200);
+  await fetch(`${baseUrl}/api/notes/2/bookmark`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  // Admin audit logs access
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'admin@campusnotes.edu',
+      password: 'Admin@123',
+      role: 'admin',
+    }),
+  });
+  const adminData = await adminLogin.json();
+  const auditRes = await fetch(`${baseUrl}/api/admin/audit-logs`, {
+    headers: { Authorization: `Bearer ${adminData.token}` },
+  });
+  assert.equal(auditRes.status, 200);
+  const auditData = await auditRes.json();
+  assert.ok(Array.isArray(auditData.logs) && auditData.logs.length >= 1);
+});
+
+test('Unified server serves known SPA routes and returns 404 for unknown frontend and API routes', async () => {
+  const homeRes = await fetch(`${baseUrl}/`);
+  assert.equal(homeRes.status, 200);
+  const html = await homeRes.text();
+  assert.match(html, /CampusNotes/i);
+
+  const spaRes = await fetch(`${baseUrl}/dashboard`);
+  assert.equal(spaRes.status, 200);
+  const spaHtml = await spaRes.text();
+  assert.match(spaHtml, /<div id="root"><\/div>/);
+
+  const missingPage = await fetch(`${baseUrl}/missing-page`);
+  assert.equal(missingPage.status, 404);
+  const missingPageHtml = await missingPage.text();
+  assert.match(missingPageHtml, /<div id="root"><\/div>/);
+
+  const favicon = await fetch(`${baseUrl}/favicon.svg`);
+  assert.equal(favicon.status, 200);
+  assert.match(favicon.headers.get('content-type'), /image\/svg\+xml/);
+
+  const missingApi = await fetch(`${baseUrl}/api/nonexistent-endpoint`);
+  assert.equal(missingApi.status, 404);
+  const errJson = await missingApi.json();
+  assert.equal(errJson.error, 'API endpoint not found');
+});

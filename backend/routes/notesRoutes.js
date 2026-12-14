@@ -1,0 +1,29 @@
+const express = require('express');
+const notesController = require('../controllers/notesController');
+const { optionalAuth, requireStudent } = require('../middleware/auth');
+const { upload } = require('../middleware/upload');
+
+const router = express.Router();
+
+router.get('/taxonomy', notesController.getTaxonomy);
+router.get('/bookmarks', requireStudent, notesController.listBookmarks);
+router.get('/downloads/history', requireStudent, notesController.downloadHistory);
+
+router.get('/', optionalAuth, notesController.listNotes);
+router.get('/:id', optionalAuth, notesController.getNote);
+router.get('/:id/preview', optionalAuth, notesController.previewNote);
+router.get('/:id/download', optionalAuth, notesController.downloadNote);
+
+router.get('/:id/discussions', optionalAuth, notesController.listDiscussions);
+router.post('/:id/discussions', requireStudent, notesController.addDiscussion);
+router.post('/discussions/:discussionId/upvote', requireStudent, notesController.toggleDiscussionUpvote);
+
+router.post('/', requireStudent, upload.single('file'), notesController.uploadNote);
+router.put('/:id', requireStudent, notesController.updateNote);
+router.delete('/:id', requireStudent, notesController.deleteNote);
+
+router.post('/:id/bookmark', requireStudent, notesController.toggleBookmark);
+router.post('/:id/reviews', requireStudent, notesController.addReview);
+router.post('/:id/report', requireStudent, notesController.reportNote);
+
+module.exports = router;
