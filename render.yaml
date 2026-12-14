@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: campusnotes
+    name: seshu6159
     runtime: node
     plan: free
     buildCommand: npm run install:all && npm run build
