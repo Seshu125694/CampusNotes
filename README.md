@@ -1,5 +1,7 @@
 # CampusNotes – Full Stack College Notes Sharing Platform
 
+**Live Website:** https://seshu6159-rh1i.onrender.com
+
 A unified full-stack academic resource sharing platform built with React, Vite, Tailwind CSS, Node.js, Express.js, and MySQL (with zero-config local SQLite support).
 
 The AIML catalog includes starter courses and sample notes for Reinforcement Learning (CS166), Machine Learning (AIML301), and Deep Learning (AIML401).
