@@ -8,6 +8,7 @@ import { api } from '../services/api';
 import NoteCard from '../components/NoteCard';
 import AiAssistantModal from '../components/AiAssistantModal';
 import PreviewModal from '../components/PreviewModal';
+import CollectionPickerModal from '../components/CollectionPickerModal';
 
 const DEPT_PILL_COLORS = [
   'bg-indigo-100 text-indigo-800 border-indigo-200 hover:bg-indigo-200/70',
@@ -23,6 +24,7 @@ export default function HomePage() {
   const { filters, updateFilter, resetFilters, notes, setNotes, loading, error } = useNotes();
   const [aiNote, setAiNote] = useState(null);
   const [previewNote, setPreviewNote] = useState(null);
+  const [collectionNote, setCollectionNote] = useState(null);
   const searchInputRef = useRef(null);
 
   useEffect(() => {
@@ -289,6 +291,8 @@ export default function HomePage() {
                 onToggleBookmark={handleToggleBookmark}
                 onOpenAi={setAiNote}
                 onPreview={setPreviewNote}
+                onAddToCollection={setCollectionNote}
+                onSelectTag={(tag) => updateFilter('search', tag)}
               />
             ))}
           </div>
@@ -297,6 +301,7 @@ export default function HomePage() {
 
       <AiAssistantModal note={aiNote} onClose={() => setAiNote(null)} />
       <PreviewModal note={previewNote} onClose={() => setPreviewNote(null)} />
+      <CollectionPickerModal note={collectionNote} onClose={() => setCollectionNote(null)} />
     </div>
   );
 }

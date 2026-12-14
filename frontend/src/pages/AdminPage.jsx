@@ -11,6 +11,7 @@ import {
   Flag,
   Plus,
   ShieldAlert,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -131,6 +132,19 @@ export default function AdminPage() {
 
   const s = analytics?.summary || {};
 
+  const exportCsv = (filename, headers, rows) => {
+    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${filename}`);
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
@@ -199,6 +213,33 @@ export default function AdminPage() {
         <div className="h-56 bg-white border border-[#E5E0D5] rounded-2xl animate-pulse" />
       ) : tab === 'moderation' ? (
         <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-[#E5E0D5] flex items-center justify-between bg-[#FAF8F4]">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Uploaded Academic Materials ({notes.length})
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                exportCsv(
+                  'campusnotes-moderation.csv',
+                  ['ID', 'Title', 'Author', 'Subject', 'Department', 'Format', 'Status', 'Downloads'],
+                  notes.map((n) => [
+                    n.id,
+                    n.title,
+                    n.author_name,
+                    n.subject_code,
+                    n.department_code,
+                    n.file_type,
+                    n.status,
+                    n.download_count,
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+            >
+              <Download className="w-3.5 h-3.5" /> Export CSV
+            </button>
+          </div>
           <table className="w-full text-left text-sm">
             <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
               <tr>
@@ -506,6 +547,32 @@ export default function AdminPage() {
         </div>
       ) : (
         <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-[#E5E0D5] flex items-center justify-between bg-[#FAF8F4]">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Recent Security Events ({auditLogs.length})
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                exportCsv(
+                  'campusnotes-audit-logs.csv',
+                  ['ID', 'Action', 'Actor Email', 'Actor Role', 'Details', 'IP', 'Timestamp'],
+                  auditLogs.map((l) => [
+                    l.id,
+                    l.action,
+                    l.actor_email,
+                    l.actor_role,
+                    l.details,
+                    l.ip_address,
+                    l.created_at,
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+            >
+              <Download className="w-3.5 h-3.5" /> Export CSV
+            </button>
+          </div>
           <table className="w-full text-left text-sm">
             <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
               <tr>

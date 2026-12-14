@@ -208,3 +208,33 @@ CREATE TABLE IF NOT EXISTS request_upvotes (
   FOREIGN KEY (request_id) REFERENCES note_requests(id) ON DELETE CASCADE,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS study_collections (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  color VARCHAR(30) DEFAULT 'indigo',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS collection_notes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  collection_id INT NOT NULL,
+  note_id INT NOT NULL,
+  added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_collection_note (collection_id, note_id),
+  FOREIGN KEY (collection_id) REFERENCES study_collections(id) ON DELETE CASCADE,
+  FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS exam_schedules (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  subject_code VARCHAR(30),
+  title VARCHAR(160) NOT NULL,
+  exam_date VARCHAR(20) NOT NULL,
+  is_completed TINYINT(1) DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+);

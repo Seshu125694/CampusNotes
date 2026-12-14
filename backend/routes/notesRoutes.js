@@ -14,6 +14,11 @@ router.patch('/requests/:requestId/fulfill', requireStudent, notesController.ful
 
 router.get('/bookmarks', requireStudent, notesController.listBookmarks);
 router.get('/downloads/history', requireStudent, notesController.downloadHistory);
+router.get('/collections', requireStudent, notesController.listCollections);
+router.post('/collections', requireStudent, notesController.createCollection);
+router.delete('/collections/:collectionId', requireStudent, notesController.deleteCollection);
+router.get('/collections/:collectionId/notes', requireStudent, notesController.getCollectionNotes);
+router.post('/collections/:collectionId/notes', requireStudent, notesController.toggleCollectionNote);
 
 router.get('/', optionalAuth, notesController.listNotes);
 router.get('/:id', optionalAuth, notesController.getNote);

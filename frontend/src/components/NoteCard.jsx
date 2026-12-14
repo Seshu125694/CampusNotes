@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Download, Star, Sparkles, FileText, Layers, Eye, ShieldCheck } from 'lucide-react';
+import { Bookmark, Download, Star, Sparkles, FileText, Layers, Eye, ShieldCheck, FolderPlus } from 'lucide-react';
 import { api } from '../services/api';
 
 function formatBytes(bytes) {
@@ -24,7 +24,16 @@ const TOP_STRIP_STYLES = {
   PPTX: 'from-amber-500 via-pink-500 to-violet-500',
 };
 
-export default function NoteCard({ note, onToggleBookmark, onOpenAi, onPreview, canBookmark, index = 0 }) {
+export default function NoteCard({
+  note,
+  onToggleBookmark,
+  onOpenAi,
+  onPreview,
+  onAddToCollection,
+  onSelectTag,
+  canBookmark,
+  index = 0,
+}) {
   const badgeStyle = FILE_BADGE_STYLES[note.fileType] || 'bg-slate-700 text-white';
   const topStrip = TOP_STRIP_STYLES[note.fileType] || 'from-indigo-500 via-violet-500 to-fuchsia-500';
 
@@ -73,12 +82,15 @@ export default function NoteCard({ note, onToggleBookmark, onOpenAi, onPreview, 
           {note.tags && note.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-3">
               {note.tags.slice(0, 3).map((tag) => (
-                <span
+                <button
                   key={tag}
-                  className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-50/80 to-violet-50/80 border border-indigo-100 text-indigo-700"
+                  type="button"
+                  onClick={() => onSelectTag && onSelectTag(tag)}
+                  className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-50/80 to-violet-50/80 border border-indigo-100 text-indigo-700 hover:from-indigo-100 hover:to-violet-100 transition-colors"
+                  title={`Filter by #${tag}`}
                 >
                   #{tag}
-                </span>
+                </button>
               ))}
             </div>
           )}
@@ -124,6 +136,16 @@ export default function NoteCard({ note, onToggleBookmark, onOpenAi, onPreview, 
                 title="AI Study Studio (Summary, Flashcards & Quiz)"
               >
                 <Sparkles className="w-4 h-4" />
+              </button>
+            )}
+            {canBookmark && onAddToCollection && (
+              <button
+                type="button"
+                onClick={() => onAddToCollection(note)}
+                className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-indigo-700 hover:border-indigo-200 transition-all active:scale-90"
+                title="Save to Study Collection"
+              >
+                <FolderPlus className="w-4 h-4" />
               </button>
             )}
             {canBookmark && (

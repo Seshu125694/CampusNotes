@@ -949,6 +949,156 @@ async function fulfillRequest(req, res) {
   }
 }
 
+async function listCollections(req, res) {
+  try {
+    const collections = await db.query(
+      `SELECT c.*,
+              (SELECT COUNT(*) FROM collection_notes cn JOIN notes n ON n.id = cn.note_id WHERE cn.collection_id = c.id AND n.status = 'approved') AS notes_count
+       FROM study_collections c
+       WHERE c.student_id = ?
+       ORDER BY c.created_at DESC`,
+      [req.user.id]
+    );
+
+    const links = await db.query(
+      `SELECT cn.collection_id, cn.note_id
+       FROM collection_notes cn
+       JOIN study_collections c ON c.id = cn.collection_id
+       WHERE c.student_id = ?`,
+      [req.user.id]
+    );
+
+    const noteIdsByCollection = {};
+    for (const row of links) {
+      noteIdsByCollection[row.collection_id] = noteIdsByCollection[row.collection_id] || [];
+      noteIdsByCollection[row.collection_id].push(row.note_id);
+    }
+
+    return res.json({
+      collections: collections.map((c) => ({
+        id: c.id,
+        name: c.name,
+        color: c.color || 'indigo',
+        notesCount: Number(c.notes_count || 0),
+        noteIds: noteIdsByCollection[c.id] || [],
+        createdAt: c.created_at,
+      })),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load study collections' });
+  }
+}
+
+async function createCollection(req, res) {
+  try {
+    const { name, color } = req.body || {};
+    const cleanName = sanitizeText(name, 100);
+    if (!cleanName) {
+      return res.status(400).json({ error: 'Collection name is required' });
+    }
+    const allowedColors = new Set(['indigo', 'emerald', 'amber', 'rose', 'violet']);
+    const chosenColor = allowedColors.has(color) ? color : 'indigo';
+
+    const result = await db.execute(
+      'INSERT INTO study_collections (student_id, name, color) VALUES (?, ?, ?)',
+      [req.user.id, cleanName, chosenColor]
+    );
+
+    return res.status(201).json({
+      collection: {
+        id: result.insertId,
+        name: cleanName,
+        color: chosenColor,
+        notesCount: 0,
+        noteIds: [],
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to create collection' });
+  }
+}
+
+async function deleteCollection(req, res) {
+  try {
+    const collectionId = Number(req.params.collectionId);
+    await db.execute('DELETE FROM study_collections WHERE id = ? AND student_id = ?', [
+      collectionId,
+      req.user.id,
+    ]);
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to delete collection' });
+  }
+}
+
+async function getCollectionNotes(req, res) {
+  try {
+    const collectionId = Number(req.params.collectionId);
+    const col = await db.queryOne('SELECT id, name, color FROM study_collections WHERE id = ? AND student_id = ?', [
+      collectionId,
+      req.user.id,
+    ]);
+    if (!col) {
+      return res.status(404).json({ error: 'Collection not found' });
+    }
+
+    const [rows, bookmarkedIds] = await Promise.all([
+      db.query(
+        `${NOTE_SELECT_FIELDS}
+         JOIN collection_notes cn ON cn.note_id = n.id
+         WHERE cn.collection_id = ? AND n.status = 'approved'
+         ORDER BY cn.added_at DESC`,
+        [collectionId]
+      ),
+      getBookmarkedIdSet(req.user),
+    ]);
+
+    return res.json({
+      collection: col,
+      notes: rows.map((r) => formatNote(r, bookmarkedIds)),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load collection notes' });
+  }
+}
+
+async function toggleCollectionNote(req, res) {
+  try {
+    const collectionId = Number(req.params.collectionId);
+    const noteId = Number(req.body?.noteId);
+
+    const col = await db.queryOne('SELECT id FROM study_collections WHERE id = ? AND student_id = ?', [
+      collectionId,
+      req.user.id,
+    ]);
+    if (!col) {
+      return res.status(404).json({ error: 'Collection not found' });
+    }
+
+    const note = await db.queryOne('SELECT id FROM notes WHERE id = ?', [noteId]);
+    if (!note) {
+      return res.status(404).json({ error: 'Note not found' });
+    }
+
+    const existing = await db.queryOne(
+      'SELECT id FROM collection_notes WHERE collection_id = ? AND note_id = ?',
+      [collectionId, noteId]
+    );
+    if (existing) {
+      await db.execute('DELETE FROM collection_notes WHERE id = ?', [existing.id]);
+      return res.json({ added: false });
+    }
+
+    await db.execute('INSERT INTO collection_notes (collection_id, note_id) VALUES (?, ?)', [
+      collectionId,
+      noteId,
+    ]);
+    return res.json({ added: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update collection' });
+  }
+}
+
 module.exports = {
   getTaxonomy,
   listNotes,
@@ -971,4 +1121,9 @@ module.exports = {
   createRequest,
   toggleRequestUpvote,
   fulfillRequest,
+  listCollections,
+  createCollection,
+  deleteCollection,
+  getCollectionNotes,
+  toggleCollectionNote,
 };

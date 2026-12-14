@@ -435,6 +435,83 @@ async function markNotificationsRead(req, res) {
   }
 }
 
+async function listExams(req, res) {
+  try {
+    const rows = await db.query(
+      'SELECT * FROM exam_schedules WHERE student_id = ? ORDER BY is_completed ASC, exam_date ASC',
+      [req.user.id]
+    );
+    return res.json({
+      exams: rows.map((r) => ({
+        id: r.id,
+        subjectCode: r.subject_code || '',
+        title: r.title,
+        examDate: r.exam_date,
+        isCompleted: Boolean(r.is_completed),
+        createdAt: r.created_at,
+      })),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load exam schedule' });
+  }
+}
+
+async function createExam(req, res) {
+  try {
+    const { subjectCode, title, examDate } = req.body || {};
+    const cleanTitle = sanitizeText(title, 160);
+    const cleanDate = sanitizeText(examDate, 20);
+    if (!cleanTitle || !/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      return res.status(400).json({ error: 'Exam title and valid YYYY-MM-DD date are required' });
+    }
+
+    const result = await db.execute(
+      'INSERT INTO exam_schedules (student_id, subject_code, title, exam_date) VALUES (?, ?, ?, ?)',
+      [req.user.id, sanitizeText(subjectCode, 30).toUpperCase(), cleanTitle, cleanDate]
+    );
+
+    return res.status(201).json({
+      exam: {
+        id: result.insertId,
+        subjectCode: sanitizeText(subjectCode, 30).toUpperCase(),
+        title: cleanTitle,
+        examDate: cleanDate,
+        isCompleted: false,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to add exam' });
+  }
+}
+
+async function toggleExam(req, res) {
+  try {
+    const examId = Number(req.params.id);
+    const existing = await db.queryOne('SELECT id, is_completed FROM exam_schedules WHERE id = ? AND student_id = ?', [
+      examId,
+      req.user.id,
+    ]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Exam entry not found' });
+    }
+    const nextVal = existing.is_completed ? 0 : 1;
+    await db.execute('UPDATE exam_schedules SET is_completed = ? WHERE id = ?', [nextVal, examId]);
+    return res.json({ id: examId, isCompleted: Boolean(nextVal) });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update exam' });
+  }
+}
+
+async function deleteExam(req, res) {
+  try {
+    const examId = Number(req.params.id);
+    await db.execute('DELETE FROM exam_schedules WHERE id = ? AND student_id = ?', [examId, req.user.id]);
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to delete exam' });
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -444,4 +521,8 @@ module.exports = {
   updateProfile,
   getNotifications,
   markNotificationsRead,
+  listExams,
+  createExam,
+  toggleExam,
+  deleteExam,
 };

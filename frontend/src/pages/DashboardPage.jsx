@@ -11,6 +11,9 @@ import {
   CheckCircle2,
   XCircle,
   Lock,
+  Folder,
+  CalendarClock,
+  Plus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -25,6 +28,13 @@ export default function DashboardPage() {
   const [myNotes, setMyNotes] = useState([]);
   const [bookmarks, setBookmarks] = useState([]);
   const [history, setHistory] = useState([]);
+  const [collections, setCollections] = useState([]);
+  const [activeCollection, setActiveCollection] = useState(null);
+  const [collectionNotes, setCollectionNotes] = useState([]);
+  const [newColForm, setNewColForm] = useState({ name: '', color: 'indigo' });
+
+  const [exams, setExams] = useState([]);
+  const [newExam, setNewExam] = useState({ subjectCode: '', title: '', examDate: '' });
   const [loading, setLoading] = useState(true);
 
   const [profileForm, setProfileForm] = useState({
@@ -53,14 +63,18 @@ export default function DashboardPage() {
     if (!isStudent) return;
     setLoading(true);
     try {
-      const [uploadsRes, bookmarksRes, historyRes] = await Promise.all([
+      const [uploadsRes, bookmarksRes, historyRes, colRes, examRes] = await Promise.all([
         api.get('/notes?mine=true'),
         api.get('/notes/bookmarks'),
         api.get('/notes/downloads/history'),
+        api.get('/notes/collections'),
+        api.get('/auth/exams'),
       ]);
       setMyNotes(uploadsRes.notes || []);
       setBookmarks(bookmarksRes.notes || []);
       setHistory(historyRes.history || []);
+      setCollections(colRes.collections || []);
+      setExams(examRes.exams || []);
     } finally {
       setLoading(false);
     }
@@ -112,6 +126,74 @@ export default function DashboardPage() {
       showToast('Password updated and active session token rotated.');
     } catch (err) {
       showToast(err.message || 'Password change failed', 'error');
+    }
+  };
+
+  const handleCreateCollection = async (e) => {
+    e.preventDefault();
+    if (!newColForm.name.trim()) return;
+    try {
+      await api.post('/notes/collections', newColForm);
+      setNewColForm({ name: '', color: 'indigo' });
+      showToast('Study folder created!');
+      await loadWorkspace();
+    } catch (err) {
+      showToast(err.message || 'Could not create folder', 'error');
+    }
+  };
+
+  const handleOpenCollection = async (col) => {
+    setActiveCollection(col);
+    try {
+      const res = await api.get(`/notes/collections/${col.id}/notes`);
+      setCollectionNotes(res.notes || []);
+    } catch (err) {
+      showToast(err.message || 'Could not load folder notes', 'error');
+    }
+  };
+
+  const handleDeleteCollection = async (colId) => {
+    try {
+      await api.delete(`/notes/collections/${colId}`);
+      if (activeCollection?.id === colId) {
+        setActiveCollection(null);
+        setCollectionNotes([]);
+      }
+      showToast('Study folder deleted.');
+      await loadWorkspace();
+    } catch (err) {
+      showToast(err.message || 'Delete failed', 'error');
+    }
+  };
+
+  const handleCreateExam = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/auth/exams', newExam);
+      setNewExam({ subjectCode: '', title: '', examDate: '' });
+      showToast('Exam deadline added!');
+      await loadWorkspace();
+    } catch (err) {
+      showToast(err.message || 'Could not add exam', 'error');
+    }
+  };
+
+  const handleToggleExam = async (examId) => {
+    try {
+      await api.patch(`/auth/exams/${examId}/toggle`, {});
+      await loadWorkspace();
+    } catch (err) {
+      showToast(err.message || 'Update failed', 'error');
+    }
+  };
+
+  const handleDeleteExam = async (examId) => {
+    try {
+      await api.delete(`/auth/exams/${examId}`);
+      showToast('Exam removed.');
+      await loadWorkspace();
+    } catch (err) {
+      showToast(err.message || 'Delete failed', 'error');
     }
   };
 
@@ -169,6 +251,8 @@ export default function DashboardPage() {
       <div className="flex flex-wrap items-center gap-2 mb-6">
         {[
           { id: 'uploads', label: 'My Uploads', icon: Upload },
+          { id: 'collections', label: `Study Folders (${collections.length})`, icon: Folder },
+          { id: 'exams', label: `Exam Countdown (${exams.filter((x) => !x.isCompleted).length})`, icon: CalendarClock },
           { id: 'bookmarks', label: 'Bookmarked Notes', icon: Bookmark },
           { id: 'history', label: 'Download History', icon: History },
           { id: 'profile', label: 'Profile & Security', icon: UserCog },
@@ -260,6 +344,208 @@ export default function DashboardPage() {
             ))}
           </div>
         )
+      ) : tab === 'collections' ? (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateCollection}
+            className="bg-white border border-indigo-100 rounded-2xl p-5 flex flex-wrap items-center gap-3"
+          >
+            <input
+              type="text"
+              required
+              value={newColForm.name}
+              onChange={(e) => setNewColForm({ ...newColForm, name: e.target.value })}
+              placeholder="New study folder name (e.g. Semester 4 Finals)…"
+              className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-indigo-100 text-sm"
+            />
+            <select
+              value={newColForm.color}
+              onChange={(e) => setNewColForm({ ...newColForm, color: e.target.value })}
+              className="px-3 py-2 rounded-xl border border-indigo-100 text-xs font-semibold bg-white"
+            >
+              <option value="indigo">Indigo</option>
+              <option value="emerald">Emerald</option>
+              <option value="amber">Amber</option>
+              <option value="rose">Rose</option>
+              <option value="violet">Violet</option>
+            </select>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold"
+            >
+              <Plus className="w-3.5 h-3.5" /> Create Folder
+            </button>
+          </form>
+
+          {collections.length === 0 ? (
+            <div className="bg-white border border-indigo-100 rounded-2xl p-10 text-center text-sm text-slate-500">
+              No study folders yet. Create one above or click the folder icon on any note card!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {collections.map((col) => (
+                <div
+                  key={col.id}
+                  className={`bg-white border rounded-2xl p-4 flex items-center justify-between transition-all ${
+                    activeCollection?.id === col.id ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-indigo-100'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCollection(col)}
+                    className="flex items-center gap-3 text-left flex-1 min-w-0"
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                      <Folder className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-900 truncate">{col.name}</p>
+                      <p className="text-xs text-slate-500">{col.notesCount} saved notes</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCollection(col.id)}
+                    className="p-2 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Delete folder"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeCollection && (
+            <div className="space-y-3 pt-2">
+              <h3 className="font-editorial text-xl font-bold text-indigo-950">
+                Notes in &ldquo;{activeCollection.name}&rdquo; ({collectionNotes.length})
+              </h3>
+              {collectionNotes.length === 0 ? (
+                <p className="text-sm text-slate-500 bg-white border border-indigo-100 rounded-2xl p-6">
+                  This folder is empty. Use &ldquo;Save to Folder&rdquo; on any note in the Library to add it here.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {collectionNotes.map((note, idx) => (
+                    <NoteCard key={note.id} index={idx} note={note} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : tab === 'exams' ? (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateExam}
+            className="bg-white border border-indigo-100 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-4 gap-3"
+          >
+            <input
+              type="text"
+              value={newExam.subjectCode}
+              onChange={(e) => setNewExam({ ...newExam, subjectCode: e.target.value })}
+              placeholder="Code (e.g. CS501)"
+              className="px-3.5 py-2 rounded-xl border border-indigo-100 text-sm font-code"
+            />
+            <input
+              type="text"
+              required
+              value={newExam.title}
+              onChange={(e) => setNewExam({ ...newExam, title: e.target.value })}
+              placeholder="Exam / Lab title…"
+              className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-indigo-100 text-sm"
+            />
+            <div className="flex gap-2">
+              <input
+                type="date"
+                required
+                value={newExam.examDate}
+                onChange={(e) => setNewExam({ ...newExam, examDate: e.target.value })}
+                className="flex-1 px-3 py-2 rounded-xl border border-indigo-100 text-xs"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shrink-0"
+              >
+                Add
+              </button>
+            </div>
+          </form>
+
+          {exams.length === 0 ? (
+            <div className="bg-white border border-indigo-100 rounded-2xl p-10 text-center text-sm text-slate-500">
+              No upcoming exams scheduled. Add your next exam above to track your countdown!
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {exams.map((ex) => {
+                const daysLeft = Math.ceil(
+                  (new Date(`${ex.examDate}T23:59:59`).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+                );
+                return (
+                  <div
+                    key={ex.id}
+                    className={`bg-white border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      ex.isCompleted ? 'border-emerald-200 opacity-75' : 'border-indigo-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={ex.isCompleted}
+                        onChange={() => handleToggleExam(ex.id)}
+                        className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                      />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          {ex.subjectCode && (
+                            <span className="font-code text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                              {ex.subjectCode}
+                            </span>
+                          )}
+                          <p className={`text-sm font-bold ${ex.isCompleted ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                            {ex.title}
+                          </p>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">Exam Date: {ex.examDate}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`text-xs font-bold px-3 py-1 rounded-full ${
+                          ex.isCompleted
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : daysLeft <= 3
+                            ? 'bg-rose-100 text-rose-700'
+                            : daysLeft <= 10
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-indigo-50 text-indigo-700'
+                        }`}
+                      >
+                        {ex.isCompleted
+                          ? 'Completed'
+                          : daysLeft < 0
+                          ? 'Past Due'
+                          : daysLeft === 0
+                          ? 'Today!'
+                          : `${daysLeft} days left`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExam(ex.id)}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       ) : tab === 'bookmarks' ? (
         bookmarks.length === 0 ? (
           <div className="bg-white border border-[#E5E0D5] rounded-2xl p-10 text-center text-sm text-slate-500">

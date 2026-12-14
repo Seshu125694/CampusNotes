@@ -17,12 +17,15 @@ import {
   ThumbsUp,
   Reply,
   Send,
+  FolderPlus,
+  Share2,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import AiAssistantModal from '../components/AiAssistantModal';
 import PreviewModal from '../components/PreviewModal';
+import CollectionPickerModal from '../components/CollectionPickerModal';
 
 export default function NoteDetailPage() {
   const { id } = useParams();
@@ -46,6 +49,7 @@ export default function NoteDetailPage() {
 
   const [aiOpen, setAiOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [collectionOpen, setCollectionOpen] = useState(false);
 
   const loadNote = useCallback(async () => {
     setLoading(true);
@@ -263,8 +267,29 @@ export default function NoteDetailPage() {
             AI Study Studio
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              const citation = `${note.title} — ${note.subjectCode} (${note.authorName}) | ${window.location.href}`;
+              navigator.clipboard?.writeText(citation);
+              showToast('Share link & academic citation copied!');
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 text-indigo-800 text-sm font-semibold hover:bg-indigo-100 transition-colors"
+          >
+            <Share2 className="w-4 h-4" />
+            Share / Cite
+          </button>
+
           {isStudent && (
             <>
+              <button
+                type="button"
+                onClick={() => setCollectionOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50 transition-colors"
+              >
+                <FolderPlus className="w-4 h-4" />
+                Save to Folder
+              </button>
               <button
                 type="button"
                 onClick={handleBookmark}
@@ -531,6 +556,7 @@ export default function NoteDetailPage() {
 
       <AiAssistantModal note={aiOpen ? note : null} onClose={() => setAiOpen(false)} />
       <PreviewModal note={previewOpen ? note : null} onClose={() => setPreviewOpen(false)} />
+      <CollectionPickerModal note={collectionOpen ? note : null} onClose={() => setCollectionOpen(false)} />
     </div>
   );
 }

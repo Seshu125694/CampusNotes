@@ -421,3 +421,73 @@ test('Community leaderboard and Note Request Board work end-to-end', async () =>
   assert.equal(fulfilled.status, 'fulfilled');
   assert.equal(fulfilled.fulfilledNoteId, 2);
 });
+
+test('Student Study Collections and Exam Countdown planner work end-to-end', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  const { token } = await loginRes.json();
+
+  // Study Collections
+  const colRes = await fetch(`${baseUrl}/api/notes/collections`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: 'Midterm Revision', color: 'violet' }),
+  });
+  assert.equal(colRes.status, 201);
+  const { collection } = await colRes.json();
+  assert.ok(collection.id);
+
+  const toggleRes = await fetch(`${baseUrl}/api/notes/collections/${collection.id}/notes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ noteId: 1 }),
+  });
+  assert.equal(toggleRes.status, 200);
+  const toggled = await toggleRes.json();
+  assert.equal(toggled.added, true);
+
+  const colNotesRes = await fetch(`${baseUrl}/api/notes/collections/${collection.id}/notes`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(colNotesRes.status, 200);
+  const colNotesData = await colNotesRes.json();
+  assert.equal(colNotesData.notes.length, 1);
+
+  await fetch(`${baseUrl}/api/notes/collections/${collection.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  // Exam Countdown Planner
+  const examRes = await fetch(`${baseUrl}/api/auth/exams`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      subjectCode: 'CS301',
+      title: 'Algorithms Midterm Exam',
+      examDate: '2026-12-28',
+    }),
+  });
+  assert.equal(examRes.status, 201);
+  const { exam } = await examRes.json();
+
+  const toggleExamRes = await fetch(`${baseUrl}/api/auth/exams/${exam.id}/toggle`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(toggleExamRes.status, 200);
+  const toggledExam = await toggleExamRes.json();
+  assert.equal(toggledExam.isCompleted, true);
+
+  await fetch(`${baseUrl}/api/auth/exams/${exam.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+});
