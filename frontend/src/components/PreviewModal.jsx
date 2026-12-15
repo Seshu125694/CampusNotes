@@ -10,7 +10,7 @@ export default function PreviewModal({ note, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
-      <div className="bg-white border border-[#E5E0D5] rounded-2xl max-w-4xl w-full h-[86vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className="bg-white border border-[#E5E0D5] rounded-2xl max-w-4xl w-full h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
         <div className="px-5 py-3.5 border-b border-[#E5E0D5] flex items-center justify-between gap-4 bg-[#FAF8F4]">
           <div className="min-w-0">
             <div className="flex items-center gap-2">

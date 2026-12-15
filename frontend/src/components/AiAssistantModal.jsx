@@ -92,7 +92,7 @@ export default function AiAssistantModal({ note, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
-      <div className="bg-white border border-[#E5E0D5] rounded-2xl max-w-2xl w-full max-h-[88vh] overflow-y-auto shadow-2xl">
+      <div className="bg-white border border-[#E5E0D5] rounded-2xl max-w-2xl w-full max-h-[88dvh] overflow-y-auto shadow-2xl">
         <div className="px-6 py-4 border-b border-[#E5E0D5] flex items-center justify-between bg-[#FAF8F4] sticky top-0 z-10">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center">

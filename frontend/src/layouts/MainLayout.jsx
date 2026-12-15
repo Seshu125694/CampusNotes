@@ -51,10 +51,10 @@ export default function MainLayout({ children }) {
     <div
       contentEditable={false}
       suppressContentEditableWarning
-      className="min-h-screen flex flex-col bg-gradient-to-br from-indigo-50/70 via-sky-50/50 to-fuchsia-50/60 text-slate-900 select-none"
+      className="min-h-[100dvh] flex flex-col bg-gradient-to-br from-indigo-50/70 via-sky-50/50 to-fuchsia-50/60 text-slate-900 select-none pb-[env(safe-area-inset-bottom)]"
     >
       {/* Frosted Glass Navbar */}
-      <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/80 backdrop-blur-xl shadow-xs">
+      <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/80 backdrop-blur-xl shadow-xs pt-[env(safe-area-inset-top)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link to="/" className="flex items-center gap-2.5 group">
