@@ -287,6 +287,17 @@ function createSqliteSchema(db) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS security_passes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_role TEXT NOT NULL,
+      pin_hash TEXT NOT NULL,
+      biometric_enabled INTEGER DEFAULT 0,
+      platform_label TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (user_id, user_role)
+    );
   `);
 
   const noteCols = db.prepare('PRAGMA table_info(notes)').all();

@@ -14,17 +14,32 @@ import {
   Folder,
   CalendarClock,
   Plus,
+  Fingerprint,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api, setStoredToken } from '../services/api';
 import NoteCard from '../components/NoteCard';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
+import {
+  clearRegisteredPasskey,
+  detectClientPlatform,
+  isBiometricAvailable,
+  registerPlatformPasskey,
+} from '../utils/biometricPass';
 
 export default function DashboardPage() {
-  const { user, stats, taxonomy, isStudent, refreshProfile } = useAuth();
+  const { user, stats, taxonomy, isStudent, refreshProfile, securityPass, refreshSecurityPass, lockApp } = useAuth();
   const { showToast } = useToast();
   const [tab, setTab] = useState('uploads');
+  const [pinInput, setPinInput] = useState('');
+  const [bioToggle, setBioToggle] = useState(false);
+  const [bioSupported, setBioSupported] = useState(false);
+
+  useEffect(() => {
+    isBiometricAvailable().then(setBioSupported);
+  }, []);
   const [myNotes, setMyNotes] = useState([]);
   const [bookmarks, setBookmarks] = useState([]);
   const [history, setHistory] = useState([]);
@@ -711,6 +726,116 @@ export default function DashboardPage() {
             >
               Update Password
             </button>
+          </form>
+
+          {/* App Security Pass (Android, iOS & Windows 10/11) */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                const platform = detectClientPlatform();
+                if (bioToggle && bioSupported) {
+                  await registerPlatformPasskey(user);
+                }
+                await api.post('/auth/security-pass/setup', {
+                  pin: pinInput,
+                  biometricEnabled: bioToggle,
+                  platformLabel: platform,
+                });
+                setPinInput('');
+                await refreshSecurityPass();
+                showToast(`Security Pass enabled for ${platform}!`);
+              } catch (err) {
+                showToast(err.message || 'Could not save Security Pass', 'error');
+              }
+            }}
+            className="lg:col-span-2 bg-white border border-indigo-100 rounded-2xl p-6 space-y-4 shadow-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-editorial text-xl font-bold text-indigo-950 inline-flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                  App Security Pass (Android, iOS &amp; Windows 10/11)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Protect your study workspace with a 4–8 digit Security PIN and optional device biometrics (Windows Hello, Face ID, or Android Fingerprint).
+                </p>
+              </div>
+              <span
+                className={`text-xs font-bold px-3 py-1 rounded-full ${
+                  securityPass?.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {securityPass?.enabled ? `Active (${securityPass.platformLabel || detectClientPlatform()})` : 'Not Configured'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {securityPass?.enabled ? 'New Security PIN (4–8 digits)' : 'Set Security PIN (4–8 digits)'}
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="\d{4,8}"
+                  required
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  placeholder="Enter 4–8 digit PIN"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-100 text-sm font-code"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-indigo-50/50 border border-indigo-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bioToggle}
+                  disabled={!bioSupported}
+                  onChange={(e) => setBioToggle(e.target.checked)}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+                <Fingerprint className="w-4 h-4 text-indigo-600 shrink-0" />
+                <span className="text-xs font-semibold text-slate-700">
+                  {bioSupported
+                    ? `Enable Biometric / ${detectClientPlatform() === 'Windows 10/11' ? 'Windows Hello' : 'Passkey'} Unlock`
+                    : 'Biometric Passkey unavailable on this browser (PIN active)'}
+                </span>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold hover:from-indigo-700 hover:to-violet-700"
+              >
+                {securityPass?.enabled ? 'Update Security Pass' : 'Enable Security Pass'}
+              </button>
+
+              {securityPass?.enabled && (
+                <>
+                  <button
+                    type="button"
+                    onClick={lockApp}
+                    className="px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-800 text-xs font-bold"
+                  >
+                    Lock App Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api.delete('/auth/security-pass');
+                      clearRegisteredPasskey();
+                      await refreshSecurityPass();
+                      showToast('Security Pass disabled.');
+                    }}
+                    className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-50"
+                  >
+                    Disable Security Pass
+                  </button>
+                </>
+              )}
+            </div>
           </form>
         </div>
       )}

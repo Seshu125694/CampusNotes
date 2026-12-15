@@ -491,3 +491,53 @@ test('Student Study Collections and Exam Countdown planner work end-to-end', asy
     headers: { Authorization: `Bearer ${token}` },
   });
 });
+
+test('App Security Pass setup, verification, rejection, disable, and security headers work', async () => {
+  const healthRes = await fetch(`${baseUrl}/api/health`);
+  assert.equal(healthRes.status, 200);
+  assert.ok(healthRes.headers.get('permissions-policy'));
+  assert.ok(healthRes.headers.get('referrer-policy'));
+
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  const { token } = await loginRes.json();
+
+  const setupRes = await fetch(`${baseUrl}/api/auth/security-pass/setup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ pin: '2468', biometricEnabled: true, platformLabel: 'Windows 10/11' }),
+  });
+  assert.equal(setupRes.status, 200);
+  const setupData = await setupRes.json();
+  assert.equal(setupData.enabled, true);
+  assert.equal(setupData.biometricEnabled, true);
+
+  const badVerify = await fetch(`${baseUrl}/api/auth/security-pass/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ pin: '0000' }),
+  });
+  assert.equal(badVerify.status, 401);
+
+  const goodVerify = await fetch(`${baseUrl}/api/auth/security-pass/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ pin: '2468' }),
+  });
+  assert.equal(goodVerify.status, 200);
+  const goodData = await goodVerify.json();
+  assert.equal(goodData.verified, true);
+
+  const disableRes = await fetch(`${baseUrl}/api/auth/security-pass`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(disableRes.status, 200);
+});

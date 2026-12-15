@@ -1,12 +1,16 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api, getStoredToken, setStoredToken } from '../services/api';
+import { verifyPlatformPasskey } from '../utils/biometricPass';
 
 const AuthContext = createContext(null);
+const UNLOCK_SESSION_KEY = 'campusnotes_unlocked';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [securityPass, setSecurityPass] = useState({ enabled: false, biometricEnabled: false, platformLabel: '' });
+  const [isAppLocked, setIsAppLocked] = useState(false);
   const [taxonomy, setTaxonomy] = useState({
     departments: [],
     semesters: [],
@@ -25,12 +29,31 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const refreshSecurityPass = useCallback(async () => {
+    if (!getStoredToken()) {
+      setSecurityPass({ enabled: false, biometricEnabled: false, platformLabel: '' });
+      setIsAppLocked(false);
+      return;
+    }
+    try {
+      const sp = await api.get('/auth/security-pass');
+      setSecurityPass(sp);
+      if (sp.enabled && sessionStorage.getItem(UNLOCK_SESSION_KEY) !== '1') {
+        setIsAppLocked(true);
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   const refreshProfile = useCallback(async () => {
     const token = getStoredToken();
     if (!token) {
       setUser(null);
       setStats(null);
       setNotifications([]);
+      setSecurityPass({ enabled: false, biometricEnabled: false, platformLabel: '' });
+      setIsAppLocked(false);
       setLoading(false);
       return;
     }
@@ -45,6 +68,7 @@ export function AuthProvider({ children }) {
       } else {
         setNotifications([]);
       }
+      await refreshSecurityPass();
     } catch {
       setStoredToken('');
       setUser(null);
@@ -53,7 +77,7 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshSecurityPass]);
 
   useEffect(() => {
     loadTaxonomy();
@@ -63,6 +87,7 @@ export function AuthProvider({ children }) {
   const login = async (credentials) => {
     const data = await api.post('/auth/login', credentials);
     setStoredToken(data.token);
+    sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
     setUser(data.user);
     await refreshProfile();
     return data.user;
@@ -71,6 +96,7 @@ export function AuthProvider({ children }) {
   const register = async (payload) => {
     const data = await api.post('/auth/register', payload);
     setStoredToken(data.token);
+    sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
     setUser(data.user);
     await refreshProfile();
     return data.user;
@@ -82,10 +108,31 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore network errors on logout
     }
+    sessionStorage.removeItem(UNLOCK_SESSION_KEY);
     setStoredToken('');
     setUser(null);
     setStats(null);
     setNotifications([]);
+    setIsAppLocked(false);
+  };
+
+  const lockApp = () => {
+    if (securityPass.enabled) {
+      sessionStorage.removeItem(UNLOCK_SESSION_KEY);
+      setIsAppLocked(true);
+    }
+  };
+
+  const unlockWithPin = async (pin) => {
+    await api.post('/auth/security-pass/verify', { pin });
+    sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
+    setIsAppLocked(false);
+  };
+
+  const unlockWithBiometric = async () => {
+    await verifyPlatformPasskey();
+    sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
+    setIsAppLocked(false);
   };
 
   const markAllNotificationsRead = async () => {
@@ -106,6 +153,8 @@ export function AuthProvider({ children }) {
         user,
         stats,
         notifications,
+        securityPass,
+        isAppLocked,
         taxonomy,
         loading,
         isAdmin,
@@ -113,6 +162,10 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        lockApp,
+        unlockWithPin,
+        unlockWithBiometric,
+        refreshSecurityPass,
         refreshProfile,
         loadTaxonomy,
         markAllNotificationsRead,

@@ -1,0 +1,8 @@
+{
+  "appId": "com.campusnotes.app",
+  "appName": "CampusNotes",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

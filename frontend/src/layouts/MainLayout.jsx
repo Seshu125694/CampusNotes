@@ -13,12 +13,14 @@ import {
   X,
   Cloud,
   Trophy,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import SecurityLockOverlay from '../components/SecurityLockOverlay';
 
 export default function MainLayout({ children }) {
-  const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy } = useAuth();
+  const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy, securityPass, lockApp } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [apiHealth, setApiHealth] = useState({ status: 'checking', database: '' });
@@ -56,9 +58,11 @@ export default function MainLayout({ children }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link to="/" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/30 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200">
-                <BookOpen className="w-5 h-5" />
-              </div>
+              <img
+                src="/icon-192.png"
+                alt="CampusNotes logo"
+                className="w-10 h-10 rounded-xl shadow-md shadow-indigo-500/30 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200"
+              />
               <div>
                 <span className="font-editorial text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent block leading-none">
                   CampusNotes
@@ -172,6 +176,16 @@ export default function MainLayout({ children }) {
                     {isAdmin ? 'Administrator' : user.departmentCode || 'Student'}
                   </p>
                 </div>
+                {securityPass?.enabled && (
+                  <button
+                    type="button"
+                    onClick={lockApp}
+                    className="p-2 rounded-xl text-indigo-600 hover:bg-indigo-50 transition-all active:scale-95"
+                    title="Lock App with Security Pass"
+                  >
+                    <Lock className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -272,6 +286,7 @@ export default function MainLayout({ children }) {
           </div>
         </div>
       </footer>
+      <SecurityLockOverlay />
     </div>
   );
 }

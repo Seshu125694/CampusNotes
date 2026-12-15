@@ -512,6 +512,121 @@ async function deleteExam(req, res) {
   }
 }
 
+async function getSecurityPass(req, res) {
+  try {
+    const row = await db.queryOne(
+      'SELECT biometric_enabled, platform_label, updated_at FROM security_passes WHERE user_id = ? AND user_role = ?',
+      [req.user.id, req.user.role]
+    );
+    return res.json({
+      enabled: Boolean(row),
+      biometricEnabled: Boolean(row?.biometric_enabled),
+      platformLabel: row?.platform_label || '',
+      updatedAt: row?.updated_at || null,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load security pass status' });
+  }
+}
+
+async function setupSecurityPass(req, res) {
+  try {
+    const { pin, biometricEnabled = false, platformLabel = '' } = req.body || {};
+    const pinStr = String(pin || '').trim();
+    if (!/^\d{4,8}$/.test(pinStr)) {
+      return res.status(400).json({ error: 'Security Pass PIN must be 4 to 8 digits' });
+    }
+
+    const pinHash = await bcrypt.hash(pinStr, 12);
+    const cleanPlatform = sanitizeText(platformLabel, 80);
+    const existing = await db.queryOne(
+      'SELECT id FROM security_passes WHERE user_id = ? AND user_role = ?',
+      [req.user.id, req.user.role]
+    );
+
+    if (existing) {
+      await db.execute(
+        'UPDATE security_passes SET pin_hash = ?, biometric_enabled = ?, platform_label = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        [pinHash, biometricEnabled ? 1 : 0, cleanPlatform, existing.id]
+      );
+    } else {
+      await db.execute(
+        'INSERT INTO security_passes (user_id, user_role, pin_hash, biometric_enabled, platform_label) VALUES (?, ?, ?, ?, ?)',
+        [req.user.id, req.user.role, pinHash, biometricEnabled ? 1 : 0, cleanPlatform]
+      );
+    }
+
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'SECURITY_PASS_ENABLED',
+      details: `Biometric:${Boolean(biometricEnabled)} Platform:${cleanPlatform || 'web'}`,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      enabled: true,
+      biometricEnabled: Boolean(biometricEnabled),
+      platformLabel: cleanPlatform,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to save security pass' });
+  }
+}
+
+async function verifySecurityPass(req, res) {
+  try {
+    const { pin } = req.body || {};
+    const row = await db.queryOne(
+      'SELECT pin_hash FROM security_passes WHERE user_id = ? AND user_role = ?',
+      [req.user.id, req.user.role]
+    );
+    if (!row) {
+      return res.status(404).json({ error: 'No security pass configured for this account' });
+    }
+
+    const valid = await bcrypt.compare(String(pin || '').trim(), row.pin_hash);
+    if (!valid) {
+      await logAudit({
+        actorEmail: req.user.email,
+        actorRole: req.user.role,
+        action: 'SECURITY_PASS_FAILED',
+        details: 'Incorrect Security Pass PIN',
+        ipAddress: req.ip,
+      });
+      return res.status(401).json({ error: 'Incorrect Security Pass PIN' });
+    }
+
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'SECURITY_PASS_VERIFIED',
+      ipAddress: req.ip,
+    });
+    return res.json({ verified: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Security pass verification failed' });
+  }
+}
+
+async function disableSecurityPass(req, res) {
+  try {
+    await db.execute('DELETE FROM security_passes WHERE user_id = ? AND user_role = ?', [
+      req.user.id,
+      req.user.role,
+    ]);
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'SECURITY_PASS_DISABLED',
+      ipAddress: req.ip,
+    });
+    return res.json({ enabled: false });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to disable security pass' });
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -525,4 +640,8 @@ module.exports = {
   createExam,
   toggleExam,
   deleteExam,
+  getSecurityPass,
+  setupSecurityPass,
+  verifySecurityPass,
+  disableSecurityPass,
 };

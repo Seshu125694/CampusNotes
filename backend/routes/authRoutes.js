@@ -19,4 +19,9 @@ router.post('/exams', requireStudent, authController.createExam);
 router.patch('/exams/:id/toggle', requireStudent, authController.toggleExam);
 router.delete('/exams/:id', requireStudent, authController.deleteExam);
 
+router.get('/security-pass', requireAuth, authController.getSecurityPass);
+router.post('/security-pass/setup', requireAuth, authController.setupSecurityPass);
+router.post('/security-pass/verify', requireAuth, authController.verifySecurityPass);
+router.delete('/security-pass', requireAuth, authController.disableSecurityPass);
+
 module.exports = router;

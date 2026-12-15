@@ -238,3 +238,14 @@ CREATE TABLE IF NOT EXISTS exam_schedules (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS security_passes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  user_role VARCHAR(40) NOT NULL,
+  pin_hash VARCHAR(255) NOT NULL,
+  biometric_enabled TINYINT(1) DEFAULT 0,
+  platform_label VARCHAR(80),
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_security_pass_user (user_id, user_role)
+);
