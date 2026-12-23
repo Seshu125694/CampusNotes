@@ -352,6 +352,9 @@ test('Unified server serves known SPA routes and returns 404 for unknown fronten
   const communityRes = await fetch(`${baseUrl}/community`);
   assert.equal(communityRes.status, 200);
 
+  const toolsRes = await fetch(`${baseUrl}/tools`);
+  assert.equal(toolsRes.status, 200);
+
   const missingPage = await fetch(`${baseUrl}/missing-page`);
   assert.equal(missingPage.status, 404);
   const missingPageHtml = await missingPage.text();

@@ -14,6 +14,7 @@ import {
   Cloud,
   Trophy,
   Lock,
+  Wrench,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -87,6 +88,10 @@ export default function MainLayout({ children }) {
               <NavLink to="/community" className={navLinkClass}>
                 <Trophy className="w-4 h-4" />
                 Community
+              </NavLink>
+              <NavLink to="/tools" className={navLinkClass}>
+                <Wrench className="w-4 h-4" />
+                Study Tools
               </NavLink>
               {isStudent && (
                 <>
@@ -229,6 +234,9 @@ export default function MainLayout({ children }) {
             </NavLink>
             <NavLink to="/community" className={navLinkClass} onClick={() => setMobileOpen(false)}>
               <Trophy className="w-4 h-4" /> Community
+            </NavLink>
+            <NavLink to="/tools" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              <Wrench className="w-4 h-4" /> Study Tools
             </NavLink>
             {isStudent && (
               <>

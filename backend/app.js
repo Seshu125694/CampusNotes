@@ -65,6 +65,7 @@ app.get(/^(?!\/api).*/, (_req, res, next) => {
     const isFrontendRoute = [
       '/',
       '/community',
+      '/tools',
       '/auth',
       '/upload',
       '/dashboard',

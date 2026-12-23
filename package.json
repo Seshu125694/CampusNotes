@@ -1,6 +1,6 @@
 {
   "name": "campusnotes",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "CampusNotes unified full-stack college notes sharing platform (React + Express + SQLite/MySQL)",
   "engines": {

@@ -1,0 +1,55 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 698 >>
+stream
+BT
+/F1 18 Tf
+54 740 Td
+(Trees, AVL Balancing & Graph Traversals   Complete Unit 3 Guide) Tj
+/F1 11 Tf
+0 -24 Td
+(CampusNotes Academic Resource | trees,avl,graphs,dijkstra,algorithms) Tj
+0 -24 Td
+/F1 10 Tf
+0 -16 Td
+(Course: CS301 - Data Structures & Algorithms \(Unit 3\)) Tj
+0 -16 Td
+(Topics Covered:) Tj
+0 -16 Td
+(1. Binary Search Trees: insertion, deletion, and height bounds.) Tj
+0 -16 Td
+(2. AVL Trees: balance factor invariants and single/double rotations.) Tj
+0 -16 Td
+(3. Graph Representations: adjacency list vs adjacency matrix.) Tj
+0 -16 Td
+(4. BFS and DFS traversal trees, topological sorting.) Tj
+0 -16 Td
+(5. Dijkstra algorithm with min-heap priority queue: O\(\(V + E\) log V\).) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000990 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1060
+%%EOF
