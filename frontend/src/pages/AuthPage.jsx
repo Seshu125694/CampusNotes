@@ -13,6 +13,8 @@ import {
   FolderOpen,
   BookOpenCheck,
   Smartphone,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -90,6 +92,7 @@ export default function AuthPage() {
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const isRegister = mode === 'register';
   const highlights = isRegister ? JOIN_NOW_HIGHLIGHTS : SIGN_IN_HIGHLIGHTS;
@@ -100,11 +103,20 @@ export default function AuthPage() {
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        const user = await login({ email: form.email, password: form.password, role });
+        const user = await login({
+          email: form.email.trim(),
+          password: form.password,
+          role,
+        });
         showToast(`Welcome back, ${user.fullName}!`);
         navigate(user.role !== 'student' ? '/admin' : '/');
       } else {
-        const user = await register(form);
+        const user = await register({
+          ...form,
+          fullName: form.fullName.trim(),
+          email: form.email.trim(),
+          rollNumber: form.rollNumber.trim(),
+        });
         showToast(`Welcome to CampusNotes, ${user.fullName}! Free Starter plan activated.`);
         navigate('/dashboard');
       }
@@ -263,7 +275,10 @@ export default function AuthPage() {
             <div className="flex items-center gap-2 mb-5">
               <button
                 type="button"
-                onClick={() => setRole('student')}
+                onClick={() => {
+                  setRole('student');
+                  setError('');
+                }}
                 className={`flex-1 py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
                   role === 'student'
                     ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
@@ -274,7 +289,10 @@ export default function AuthPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setRole('admin')}
+                onClick={() => {
+                  setRole('admin');
+                  setError('');
+                }}
                 className={`flex-1 py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
                   role === 'admin'
                     ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
@@ -372,16 +390,26 @@ export default function AuthPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-              <input
-                type="password"
-                required
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="••••••••"
-                className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 ${
-                  isRegister ? 'focus:ring-emerald-400' : 'focus:ring-indigo-400'
-                }`}
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="••••••••"
+                  className={`w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 ${
+                    isRegister ? 'focus:ring-emerald-400' : 'focus:ring-indigo-400'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
               {isRegister && <PasswordStrengthMeter password={form.password} />}
             </div>
 

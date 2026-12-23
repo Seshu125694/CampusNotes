@@ -77,8 +77,12 @@ export function AuthProvider({ children }) {
       setUser(data.user);
       setStats(data.stats || null);
       if (data.user?.role === 'student') {
-        const notifRes = await api.get('/auth/notifications');
-        setNotifications(notifRes.notifications || []);
+        try {
+          const notifRes = await api.get('/auth/notifications');
+          setNotifications(notifRes.notifications || []);
+        } catch {
+          setNotifications([]);
+        }
       } else {
         setNotifications([]);
       }
@@ -92,7 +96,7 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, [refreshSecurityPass]);
+  }, [refreshSecurityPass, refreshSubscription]);
 
   useEffect(() => {
     loadTaxonomy();
@@ -104,7 +108,11 @@ export function AuthProvider({ children }) {
     setStoredToken(data.token);
     sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
     setUser(data.user);
-    await refreshProfile();
+    try {
+      await refreshProfile();
+    } catch {
+      // Keep authenticated session even if secondary profile refresh is slow
+    }
     return data.user;
   };
 
@@ -113,7 +121,11 @@ export function AuthProvider({ children }) {
     setStoredToken(data.token);
     sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
     setUser(data.user);
-    await refreshProfile();
+    try {
+      await refreshProfile();
+    } catch {
+      // Keep authenticated session even if secondary profile refresh is slow
+    }
     return data.user;
   };
 

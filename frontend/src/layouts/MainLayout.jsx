@@ -213,19 +213,19 @@ export default function MainLayout({ children }) {
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
-                  to="/auth"
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50 transition-all active:scale-95"
+                  to="/auth?mode=login"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs sm:text-sm font-semibold hover:bg-indigo-50 transition-all active:scale-95 whitespace-nowrap"
                 >
-                  <LogIn className="w-4 h-4" />
+                  <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   Sign In
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/30 ring-2 ring-emerald-200/70 active:scale-95"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs sm:text-sm font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/30 ring-2 ring-emerald-200/70 active:scale-95 whitespace-nowrap"
                 >
-                  <UserPlus className="w-4 h-4" />
+                  <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   Join Now
                 </Link>
               </div>
@@ -282,7 +282,7 @@ export default function MainLayout({ children }) {
             ) : (
               <div className="pt-2 mt-1 border-t border-indigo-100 flex items-center gap-2">
                 <Link
-                  to="/auth"
+                  to="/auth?mode=login"
                   onClick={() => setMobileOpen(false)}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold"
                 >
