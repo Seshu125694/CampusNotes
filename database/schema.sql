@@ -249,3 +249,16 @@ CREATE TABLE IF NOT EXISTS security_passes (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_security_pass_user (user_id, user_role)
 );
+
+CREATE TABLE IF NOT EXISTS user_subscriptions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  user_role VARCHAR(40) NOT NULL,
+  plan_code VARCHAR(30) NOT NULL DEFAULT 'free',
+  billing_cycle VARCHAR(20) NOT NULL DEFAULT 'monthly',
+  status VARCHAR(20) NOT NULL DEFAULT 'active',
+  price_inr INT NOT NULL DEFAULT 0,
+  started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_user_subscription (user_id, user_role)
+);

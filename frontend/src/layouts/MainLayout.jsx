@@ -15,6 +15,8 @@ import {
   Trophy,
   Lock,
   Wrench,
+  Crown,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -92,6 +94,10 @@ export default function MainLayout({ children }) {
               <NavLink to="/tools" className={navLinkClass}>
                 <Wrench className="w-4 h-4" />
                 Study Tools
+              </NavLink>
+              <NavLink to="/plans" className={navLinkClass}>
+                <Crown className="w-4 h-4" />
+                Plans
               </NavLink>
               {isStudent && (
                 <>
@@ -207,13 +213,22 @@ export default function MainLayout({ children }) {
                 </button>
               </div>
             ) : (
-              <Link
-                to="/auth"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold hover:from-indigo-700 hover:to-violet-700 transition-all shadow-md shadow-indigo-500/25 active:scale-95"
-              >
-                <LogIn className="w-4 h-4" />
-                Sign In
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/auth"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50 transition-all active:scale-95"
+                >
+                  <LogIn className="w-4 h-4" />
+                  Sign In
+                </Link>
+                <Link
+                  to="/auth?mode=register"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-sm font-bold hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700 transition-all shadow-md shadow-indigo-500/30 ring-2 ring-indigo-200/70 active:scale-95"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Join Now
+                </Link>
+              </div>
             )}
 
             <button
@@ -238,6 +253,9 @@ export default function MainLayout({ children }) {
             <NavLink to="/tools" className={navLinkClass} onClick={() => setMobileOpen(false)}>
               <Wrench className="w-4 h-4" /> Study Tools
             </NavLink>
+            <NavLink to="/plans" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              <Crown className="w-4 h-4" /> Plans
+            </NavLink>
             {isStudent && (
               <>
                 <NavLink to="/upload" className={navLinkClass} onClick={() => setMobileOpen(false)}>
@@ -253,7 +271,7 @@ export default function MainLayout({ children }) {
                 <ShieldCheck className="w-4 h-4" /> Admin Console
               </NavLink>
             )}
-            {user && (
+            {user ? (
               <button
                 type="button"
                 onClick={handleLogout}
@@ -261,6 +279,23 @@ export default function MainLayout({ children }) {
               >
                 Sign Out
               </button>
+            ) : (
+              <div className="pt-2 mt-1 border-t border-indigo-100 flex items-center gap-2">
+                <Link
+                  to="/auth"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold"
+                >
+                  <LogIn className="w-4 h-4" /> Sign In
+                </Link>
+                <Link
+                  to="/auth?mode=register"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-sm font-bold shadow-sm"
+                >
+                  <UserPlus className="w-4 h-4" /> Join Now
+                </Link>
+              </div>
             )}
           </div>
         )}

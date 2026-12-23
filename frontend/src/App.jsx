@@ -11,6 +11,7 @@ import AdminPage from './pages/AdminPage';
 import AuthPage from './pages/AuthPage';
 import CommunityPage from './pages/CommunityPage';
 import StudyToolsPage from './pages/StudyToolsPage';
+import PlansPage from './pages/PlansPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 function ScrollToTop() {
@@ -32,6 +33,7 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/tools" element={<StudyToolsPage />} />
+              <Route path="/plans" element={<PlansPage />} />
               <Route path="/notes/:id" element={<NoteDetailPage />} />
               <Route path="/upload" element={<UploadPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />

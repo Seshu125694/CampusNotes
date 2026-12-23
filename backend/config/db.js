@@ -298,6 +298,19 @@ function createSqliteSchema(db) {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (user_id, user_role)
     );
+
+    CREATE TABLE IF NOT EXISTS user_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_role TEXT NOT NULL,
+      plan_code TEXT NOT NULL DEFAULT 'free',
+      billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+      status TEXT NOT NULL DEFAULT 'active',
+      price_inr INTEGER NOT NULL DEFAULT 0,
+      started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (user_id, user_role)
+    );
   `);
 
   const noteCols = db.prepare('PRAGMA table_info(notes)').all();

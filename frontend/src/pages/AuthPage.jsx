@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, UserCheck, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -9,8 +9,15 @@ export default function AuthPage() {
   const { login, register, taxonomy } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(searchParams.get('mode') === 'register' ? 'register' : 'login');
+
+  useEffect(() => {
+    if (searchParams.get('mode') === 'register') {
+      setMode('register');
+    }
+  }, [searchParams]);
   const [role, setRole] = useState('student');
   const [form, setForm] = useState({
     fullName: '',

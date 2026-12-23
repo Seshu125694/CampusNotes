@@ -627,6 +627,160 @@ async function disableSecurityPass(req, res) {
   }
 }
 
+const PLAN_CATALOG = [
+  {
+    code: 'free',
+    name: 'Free Starter',
+    tagline: 'Everything students need to browse, share, and revise.',
+    monthlyPrice: 0,
+    yearlyPrice: 0,
+    badge: 'Free Forever',
+    accent: 'slate',
+    limits: {
+      uploads: 'Up to 5 uploads / month',
+      folders: '3 Study Folders',
+      aiStudio: 'Standard summaries & flashcards',
+      storage: 'Local / Community library',
+    },
+    features: [
+      'Browse, search & download verified notes',
+      'Inline PDF preview & SHA-256 integrity checks',
+      '3 personal Study Folders & Exam Countdown',
+      'Community Q&A, Leaderboard & Note Requests',
+      'Offline Formula Hub, Pomodoro Timer & SGPA Calculator',
+      'Standard AI Study Studio summaries & MCQs',
+    ],
+  },
+  {
+    code: 'pro',
+    name: 'Pro Student',
+    tagline: 'Built for exam toppers who want unlimited study power.',
+    monthlyPrice: 149,
+    yearlyPrice: 1199,
+    badge: 'Most Popular',
+    accent: 'indigo',
+    limits: {
+      uploads: 'Unlimited uploads',
+      folders: 'Unlimited Study Folders',
+      aiStudio: 'Priority AI Studio + timed quizzes',
+      storage: 'AWS S3 / Cloud backup ready',
+    },
+    features: [
+      'Everything in Free Starter',
+      'Unlimited note uploads & Study Folders',
+      'Priority moderation queue for faster approval',
+      'Full AI Study Studio (flashcards & timed quizzes)',
+      'Verified Pro badge on profile & leaderboard',
+      'App Security Pass (PIN + Windows Hello / Face ID)',
+      'One-click academic citation & share links',
+    ],
+  },
+  {
+    code: 'campus',
+    name: 'Campus Plus',
+    tagline: 'For study clubs, departments, and college faculty teams.',
+    monthlyPrice: 499,
+    yearlyPrice: 3999,
+    badge: 'Best for Teams',
+    accent: 'emerald',
+    limits: {
+      uploads: 'Unlimited team uploads',
+      folders: 'Shared department collections',
+      aiStudio: 'Unlimited AI assistant usage',
+      storage: 'Dedicated cloud S3 bucket config',
+    },
+    features: [
+      'Everything in Pro Student',
+      'Up to 25 student / faculty seats per group',
+      'Admin Analytics & CSV Audit Log exports',
+      'Custom department & subject taxonomy management',
+      'Dedicated campus leaderboard & moderation reports',
+      'Priority email & deployment support',
+    ],
+  },
+];
+
+async function listPlans(_req, res) {
+  return res.json({ plans: PLAN_CATALOG, currency: 'INR' });
+}
+
+async function getSubscription(req, res) {
+  try {
+    const row = await db.queryOne(
+      'SELECT plan_code, billing_cycle, status, price_inr, started_at, updated_at FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+      [req.user.id, req.user.role]
+    );
+    const planCode = row?.plan_code || 'free';
+    const plan = PLAN_CATALOG.find((p) => p.code === planCode) || PLAN_CATALOG[0];
+    return res.json({
+      subscription: {
+        planCode: plan.code,
+        planName: plan.name,
+        billingCycle: row?.billing_cycle || 'monthly',
+        status: row?.status || 'active',
+        priceInr: Number(row?.price_inr ?? 0),
+        startedAt: row?.started_at || null,
+        updatedAt: row?.updated_at || null,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load subscription' });
+  }
+}
+
+async function updateSubscription(req, res) {
+  try {
+    const { planCode, billingCycle = 'monthly' } = req.body || {};
+    const plan = PLAN_CATALOG.find((p) => p.code === String(planCode || '').toLowerCase());
+    if (!plan) {
+      return res.status(400).json({ error: 'Invalid plan selected. Choose free, pro, or campus.' });
+    }
+    const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
+    const priceInr = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+
+    const existing = await db.queryOne(
+      'SELECT id FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+      [req.user.id, req.user.role]
+    );
+
+    if (existing) {
+      await db.execute(
+        `UPDATE user_subscriptions
+         SET plan_code = ?, billing_cycle = ?, status = 'active', price_inr = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [plan.code, cycle, priceInr, existing.id]
+      );
+    } else {
+      await db.execute(
+        `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
+         VALUES (?, ?, ?, ?, 'active', ?)`,
+        [req.user.id, req.user.role, plan.code, cycle, priceInr]
+      );
+    }
+
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'PLAN_UPDATED',
+      details: `Switched to ${plan.code.toUpperCase()} (${cycle}, INR ${priceInr})`,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      message: `Switched to ${plan.name} (${cycle}) plan!`,
+      subscription: {
+        planCode: plan.code,
+        planName: plan.name,
+        billingCycle: cycle,
+        status: 'active',
+        priceInr,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update subscription plan' });
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -644,4 +798,7 @@ module.exports = {
   setupSecurityPass,
   verifySecurityPass,
   disableSecurityPass,
+  listPlans,
+  getSubscription,
+  updateSubscription,
 };

@@ -16,6 +16,7 @@ import {
   Plus,
   Fingerprint,
   ShieldCheck,
+  Crown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -30,7 +31,7 @@ import {
 } from '../utils/biometricPass';
 
 export default function DashboardPage() {
-  const { user, stats, taxonomy, isStudent, refreshProfile, securityPass, refreshSecurityPass, lockApp } = useAuth();
+  const { user, stats, taxonomy, isStudent, refreshProfile, securityPass, refreshSecurityPass, lockApp, subscription } = useAuth();
   const { showToast } = useToast();
   const [tab, setTab] = useState('uploads');
   const [pinInput, setPinInput] = useState('');
@@ -234,12 +235,33 @@ export default function DashboardPage() {
             {user?.fullName?.[0] || 'S'}
           </div>
           <div>
-            <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-white">
-              {user?.fullName}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-white">
+                {user?.fullName}
+              </h1>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                  subscription?.planCode === 'campus'
+                    ? 'bg-amber-400/20 border-amber-300/60 text-amber-200'
+                    : subscription?.planCode === 'pro'
+                    ? 'bg-emerald-400/20 border-emerald-300/60 text-emerald-200'
+                    : 'bg-white/15 border-white/25 text-indigo-100'
+                }`}
+              >
+                <Crown className="w-3 h-3" />
+                {(subscription?.planCode || 'free').toUpperCase()}
+              </span>
+            </div>
             <p className="text-xs text-indigo-100 mt-0.5">
               {user?.email} • {user?.rollNumber || 'Roll # unset'} • {user?.departmentCode || 'Dept unset'}
             </p>
+            <Link
+              to="/plans"
+              className="inline-flex items-center gap-1.5 mt-2.5 px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white transition-all active:scale-95"
+            >
+              <Crown className="w-3.5 h-3.5 text-amber-300" />
+              Manage Plan
+            </Link>
           </div>
         </div>
 

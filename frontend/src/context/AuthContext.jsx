@@ -10,6 +10,7 @@ export function AuthProvider({ children }) {
   const [stats, setStats] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [securityPass, setSecurityPass] = useState({ enabled: false, biometricEnabled: false, platformLabel: '' });
+  const [subscription, setSubscription] = useState({ planCode: 'free', planName: 'Free Starter', billingCycle: 'monthly', status: 'active', priceInr: 0 });
   const [isAppLocked, setIsAppLocked] = useState(false);
   const [taxonomy, setTaxonomy] = useState({
     departments: [],
@@ -46,6 +47,19 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const refreshSubscription = useCallback(async () => {
+    if (!getStoredToken()) {
+      setSubscription({ planCode: 'free', planName: 'Free Starter', billingCycle: 'monthly', status: 'active', priceInr: 0 });
+      return;
+    }
+    try {
+      const subRes = await api.get('/auth/subscription');
+      if (subRes?.subscription) setSubscription(subRes.subscription);
+    } catch {
+      // Keep default free state
+    }
+  }, []);
+
   const refreshProfile = useCallback(async () => {
     const token = getStoredToken();
     if (!token) {
@@ -69,6 +83,7 @@ export function AuthProvider({ children }) {
         setNotifications([]);
       }
       await refreshSecurityPass();
+      await refreshSubscription();
     } catch {
       setStoredToken('');
       setUser(null);
@@ -154,6 +169,7 @@ export function AuthProvider({ children }) {
         stats,
         notifications,
         securityPass,
+        subscription,
         isAppLocked,
         taxonomy,
         loading,
@@ -166,6 +182,7 @@ export function AuthProvider({ children }) {
         unlockWithPin,
         unlockWithBiometric,
         refreshSecurityPass,
+        refreshSubscription,
         refreshProfile,
         loadTaxonomy,
         markAllNotificationsRead,

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, SlidersHorizontal, Upload, Sparkles, BookMarked, RotateCcw } from 'lucide-react';
+import { Search, SlidersHorizontal, Upload, Crown, UserPlus, BookMarked, RotateCcw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useNotes } from '../hooks/useNotes';
@@ -99,21 +99,39 @@ export default function HomePage() {
             </div>
 
             {isStudent ? (
-              <Link
-                to="/upload"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 text-sm font-bold hover:from-emerald-300 hover:to-teal-400 transition-all shadow-lg shadow-emerald-900/20 active:scale-95 shrink-0"
-              >
-                <Upload className="w-4 h-4" />
-                Share Notes
-              </Link>
+              <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
+                <Link
+                  to="/upload"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 text-sm font-bold hover:from-emerald-300 hover:to-teal-400 transition-all shadow-lg shadow-emerald-900/20 active:scale-95 shrink-0"
+                >
+                  <Upload className="w-4 h-4" />
+                  Share Notes
+                </Link>
+                <Link
+                  to="/plans"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/15 border border-white/30 backdrop-blur-md text-white text-sm font-bold hover:bg-white/25 transition-all active:scale-95 shrink-0"
+                >
+                  <Crown className="w-4 h-4 text-amber-300" />
+                  View Plans
+                </Link>
+              </div>
             ) : (
-              <Link
-                to="/auth"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 text-sm font-bold hover:from-amber-300 hover:to-orange-300 transition-all shadow-lg shadow-amber-900/20 active:scale-95 shrink-0"
-              >
-                <Sparkles className="w-4 h-4" />
-                Student Sign In
-              </Link>
+              <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
+                <Link
+                  to="/auth?mode=register"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 text-sm font-bold hover:from-amber-300 hover:to-orange-300 transition-all shadow-lg shadow-amber-900/25 active:scale-95 shrink-0"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Join Now
+                </Link>
+                <Link
+                  to="/plans"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/15 border border-white/30 backdrop-blur-md text-white text-sm font-bold hover:bg-white/25 transition-all active:scale-95 shrink-0"
+                >
+                  <Crown className="w-4 h-4 text-amber-300" />
+                  View Plans
+                </Link>
+              </div>
             )}
           </div>
 

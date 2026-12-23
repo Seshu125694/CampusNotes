@@ -66,6 +66,7 @@ app.get(/^(?!\/api).*/, (_req, res, next) => {
       '/',
       '/community',
       '/tools',
+      '/plans',
       '/auth',
       '/upload',
       '/dashboard',

@@ -24,4 +24,8 @@ router.post('/security-pass/setup', requireAuth, authController.setupSecurityPas
 router.post('/security-pass/verify', requireAuth, authController.verifySecurityPass);
 router.delete('/security-pass', requireAuth, authController.disableSecurityPass);
 
+router.get('/plans', authController.listPlans);
+router.get('/subscription', requireAuth, authController.getSubscription);
+router.post('/subscription', requireAuth, authController.updateSubscription);
+
 module.exports = router;

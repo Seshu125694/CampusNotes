@@ -1,0 +1,288 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  CheckCircle2,
+  Crown,
+  Sparkles,
+  Users,
+  ShieldCheck,
+  ArrowRight,
+  Zap,
+  BookOpen,
+} from 'lucide-react';
+import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+
+const PLAN_ICONS = {
+  free: BookOpen,
+  pro: Crown,
+  campus: Users,
+};
+
+const PLAN_STYLES = {
+  free: {
+    card: 'bg-white/95 border-indigo-100',
+    strip: 'from-slate-400 to-indigo-400',
+    iconBg: 'bg-indigo-50 text-indigo-700',
+    btn: 'bg-slate-900 hover:bg-slate-800 text-white',
+    badge: 'bg-slate-100 text-slate-700',
+  },
+  pro: {
+    card: 'bg-gradient-to-b from-white via-indigo-50/40 to-violet-50/50 border-indigo-400 ring-2 ring-indigo-500/20 shadow-xl shadow-indigo-500/15',
+    strip: 'from-indigo-600 via-violet-600 to-fuchsia-600',
+    iconBg: 'bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/30',
+    btn: 'bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700 text-white shadow-md shadow-indigo-500/25',
+    badge: 'bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white',
+  },
+  campus: {
+    card: 'bg-white/95 border-emerald-200',
+    strip: 'from-emerald-500 to-teal-600',
+    iconBg: 'bg-emerald-50 text-emerald-700',
+    btn: 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-md shadow-emerald-500/20',
+    badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  },
+};
+
+export default function PlansPage() {
+  const { user, subscription, refreshSubscription } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const [plans, setPlans] = useState([]);
+  const [billingCycle, setBillingCycle] = useState('monthly');
+  const [loading, setLoading] = useState(true);
+  const [updatingCode, setUpdatingCode] = useState('');
+
+  useEffect(() => {
+    api
+      .get('/auth/plans')
+      .then((res) => setPlans(res.plans || []))
+      .catch((err) => showToast(err.message || 'Could not load plans', 'error'))
+      .finally(() => setLoading(false));
+  }, [showToast]);
+
+  const handleSelectPlan = async (planCode) => {
+    if (!user) {
+      navigate('/auth?mode=register');
+      return;
+    }
+    setUpdatingCode(planCode);
+    try {
+      const res = await api.post('/auth/subscription', { planCode, billingCycle });
+      await refreshSubscription();
+      showToast(res.message || 'Subscription plan updated!');
+    } catch (err) {
+      showToast(err.message || 'Failed to update plan', 'error');
+    } finally {
+      setUpdatingCode('');
+    }
+  };
+
+  const activeCode = subscription?.planCode || 'free';
+  const activeCycle = subscription?.billingCycle || 'monthly';
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+      {/* Hero Banner */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-8 sm:p-12 text-center shadow-xl shadow-indigo-900/15 animate-fade-up">
+        <div className="pointer-events-none absolute -top-20 -left-16 w-64 h-64 rounded-full bg-cyan-400/20 blur-3xl animate-float-slow" />
+        <div className="pointer-events-none absolute -bottom-20 -right-12 w-72 h-72 rounded-full bg-amber-400/20 blur-3xl animate-float-reverse" />
+
+        <div className="relative max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold text-amber-200 mb-4">
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            Free &amp; Subscription Plans
+          </div>
+          <h1 className="font-editorial text-3xl sm:text-5xl font-bold leading-tight">
+            Choose the right plan for your academic journey
+          </h1>
+          <p className="text-indigo-100 mt-3 text-sm sm:text-base max-w-2xl mx-auto">
+            Start free forever with verified notes and offline study tools, or upgrade to unlock unlimited uploads, priority AI Study Studio, and team analytics.
+          </p>
+
+          {/* Monthly / Yearly Toggle */}
+          <div className="mt-7 inline-flex items-center p-1.5 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setBillingCycle('monthly')}
+              className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+                billingCycle === 'monthly' ? 'bg-white text-indigo-900 shadow-sm' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Monthly Billing
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingCycle('yearly')}
+              className={`px-5 py-2 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
+                billingCycle === 'yearly' ? 'bg-white text-indigo-900 shadow-sm' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Yearly Billing
+              <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">
+                Save 33%
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Pricing Cards */}
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((idx) => (
+            <div key={idx} className="h-96 bg-white/80 rounded-3xl border border-indigo-100 animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+          {plans.map((plan) => {
+            const Icon = PLAN_ICONS[plan.code] || BookOpen;
+            const style = PLAN_STYLES[plan.code] || PLAN_STYLES.free;
+            const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+            const isCurrent = Boolean(user && activeCode === plan.code && activeCycle === billingCycle);
+
+            return (
+              <div
+                key={plan.code}
+                className={`rounded-3xl border overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1 ${style.card}`}
+              >
+                <div className={`h-2 w-full bg-gradient-to-r ${style.strip}`} />
+                <div className="p-7 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${style.iconBg}`}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <span className={`text-[11px] font-extrabold px-3 py-1 rounded-full ${style.badge}`}>
+                      {isCurrent ? '✓ Current Plan' : plan.badge}
+                    </span>
+                  </div>
+
+                  <h2 className="font-editorial text-2xl font-bold text-slate-900">{plan.name}</h2>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{plan.tagline}</p>
+
+                  <div className="mt-5 pb-5 border-b border-slate-100">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-4xl font-extrabold text-slate-900">
+                        {price === 0 ? '₹0' : `₹${price.toLocaleString('en-IN')}`}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-500">
+                        / {billingCycle === 'yearly' ? 'year' : 'month'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                      {price === 0
+                        ? 'No credit card required'
+                        : billingCycle === 'yearly'
+                        ? 'Includes 4 months free vs monthly'
+                        : 'Switch or cancel anytime'}
+                    </p>
+                  </div>
+
+                  <ul className="mt-5 space-y-2.5 flex-1">
+                    {(plan.features || []).map((feat) => (
+                      <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <button
+                    type="button"
+                    disabled={isCurrent || updatingCode === plan.code}
+                    onClick={() => handleSelectPlan(plan.code)}
+                    className={`mt-7 w-full py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-60 ${style.btn}`}
+                  >
+                    {isCurrent
+                      ? 'Active on Your Account'
+                      : updatingCode === plan.code
+                      ? 'Activating…'
+                      : !user
+                      ? `Join Now — ${plan.name}`
+                      : `Switch to ${plan.name}`}
+                    {!isCurrent && <ArrowRight className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Comparison Table */}
+      <div className="bg-white/95 border border-indigo-100 rounded-3xl overflow-hidden shadow-sm">
+        <div className="px-6 py-4 border-b border-indigo-50 bg-gradient-to-r from-indigo-50 to-fuchsia-50 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-editorial text-2xl font-bold text-indigo-950">Compare Plan Modes</h3>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            Protected with Security Pass &amp; HTTPS
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left text-sm">
+            <thead className="bg-slate-50 border-b border-slate-100 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-6 py-3.5">Capability</th>
+                <th className="px-6 py-3.5">Free Starter</th>
+                <th className="px-6 py-3.5 text-indigo-700">Pro Student</th>
+                <th className="px-6 py-3.5 text-emerald-700">Campus Plus</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+              <tr>
+                <td className="px-6 py-3.5 font-semibold text-slate-800">Monthly Uploads</td>
+                <td className="px-6 py-3.5 text-slate-600">Up to 5 / month</td>
+                <td className="px-6 py-3.5 font-bold text-indigo-700">Unlimited</td>
+                <td className="px-6 py-3.5 font-bold text-emerald-700">Unlimited (Team)</td>
+              </tr>
+              <tr>
+                <td className="px-6 py-3.5 font-semibold text-slate-800">Study Folders &amp; Exam Planner</td>
+                <td className="px-6 py-3.5 text-slate-600">3 Folders</td>
+                <td className="px-6 py-3.5 font-bold text-indigo-700">Unlimited</td>
+                <td className="px-6 py-3.5 font-bold text-emerald-700">Unlimited + Shared</td>
+              </tr>
+              <tr>
+                <td className="px-6 py-3.5 font-semibold text-slate-800">AI Study Studio</td>
+                <td className="px-6 py-3.5 text-slate-600">Standard</td>
+                <td className="px-6 py-3.5 font-bold text-indigo-700">Priority + Timed Quizzes</td>
+                <td className="px-6 py-3.5 font-bold text-emerald-700">Unlimited Team AI</td>
+              </tr>
+              <tr>
+                <td className="px-6 py-3.5 font-semibold text-slate-800">Offline Study Tools &amp; PDFs</td>
+                <td className="px-6 py-3.5 text-emerald-700 font-semibold">Included</td>
+                <td className="px-6 py-3.5 text-emerald-700 font-semibold">Included</td>
+                <td className="px-6 py-3.5 text-emerald-700 font-semibold">Included</td>
+              </tr>
+              <tr>
+                <td className="px-6 py-3.5 font-semibold text-slate-800">Admin CSV Exports &amp; Audit Logs</td>
+                <td className="px-6 py-3.5 text-slate-400">—</td>
+                <td className="px-6 py-3.5 text-slate-400">—</td>
+                <td className="px-6 py-3.5 font-bold text-emerald-700">Included</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Bottom Notice */}
+      <div className="bg-indigo-50/80 border border-indigo-100 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <Zap className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+          <p className="text-xs text-slate-700 leading-relaxed">
+            <strong>Instant Activation Mode:</strong> Switching plans updates your account immediately inside CampusNotes with no card charge (ready to connect Razorpay or Stripe billing keys when needed).
+          </p>
+        </div>
+        {!user && (
+          <Link
+            to="/auth?mode=register"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white text-xs font-bold shrink-0"
+          >
+            Join Now Free →
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}

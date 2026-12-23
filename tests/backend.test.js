@@ -355,6 +355,9 @@ test('Unified server serves known SPA routes and returns 404 for unknown fronten
   const toolsRes = await fetch(`${baseUrl}/tools`);
   assert.equal(toolsRes.status, 200);
 
+  const plansRes = await fetch(`${baseUrl}/plans`);
+  assert.equal(plansRes.status, 200);
+
   const missingPage = await fetch(`${baseUrl}/missing-page`);
   assert.equal(missingPage.status, 404);
   const missingPageHtml = await missingPage.text();
@@ -543,4 +546,68 @@ test('App Security Pass setup, verification, rejection, disable, and security he
     headers: { Authorization: `Bearer ${token}` },
   });
   assert.equal(disableRes.status, 200);
+});
+
+test('Plans catalog and student subscription switching persist cleanly', async () => {
+  const catalogRes = await fetch(`${baseUrl}/api/auth/plans`);
+  assert.equal(catalogRes.status, 200);
+  const catalog = await catalogRes.json();
+  assert.ok(Array.isArray(catalog.plans) && catalog.plans.length === 3);
+  assert.deepEqual(
+    catalog.plans.map((p) => p.code),
+    ['free', 'pro', 'campus']
+  );
+
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  assert.equal(loginRes.status, 200);
+  const { token } = await loginRes.json();
+
+  const currentRes = await fetch(`${baseUrl}/api/auth/subscription`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(currentRes.status, 200);
+  const current = await currentRes.json();
+  assert.equal(current.subscription.planCode, 'free');
+
+  const upgradeRes = await fetch(`${baseUrl}/api/auth/subscription`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ planCode: 'pro', billingCycle: 'yearly' }),
+  });
+  assert.equal(upgradeRes.status, 200);
+  const upgraded = await upgradeRes.json();
+  assert.equal(upgraded.subscription.planCode, 'pro');
+  assert.equal(upgraded.subscription.billingCycle, 'yearly');
+  assert.equal(upgraded.subscription.priceInr, 1199);
+
+  const verifyRes = await fetch(`${baseUrl}/api/auth/subscription`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(verifyRes.status, 200);
+  const verified = await verifyRes.json();
+  assert.equal(verified.subscription.planCode, 'pro');
+  assert.equal(verified.subscription.billingCycle, 'yearly');
+
+  const resetRes = await fetch(`${baseUrl}/api/auth/subscription`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ planCode: 'free', billingCycle: 'monthly' }),
+  });
+  assert.equal(resetRes.status, 200);
+  const reset = await resetRes.json();
+  assert.equal(reset.subscription.planCode, 'free');
 });
