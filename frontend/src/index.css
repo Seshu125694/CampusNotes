@@ -98,3 +98,67 @@
   background-size: 200% 200%;
   animation: gradientFlow 10s ease infinite;
 }
+
+@keyframes lightningFlash {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes thunderShake {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-2px, 1px);
+  }
+  40% {
+    transform: translate(2px, -1px);
+  }
+  60% {
+    transform: translate(-1px, 2px);
+  }
+  80% {
+    transform: translate(1px, -1px);
+  }
+}
+
+@keyframes cloudDrift {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(48px) translateY(14px);
+  }
+}
+
+.animate-lightning-flash {
+  animation: lightningFlash 220ms ease-out forwards;
+}
+
+.animate-thunder-shake {
+  animation: thunderShake 320ms ease-in-out;
+}
+
+.animate-cloud-drift {
+  animation: cloudDrift 18s ease-in-out infinite;
+}
+
+.animate-cloud-drift-reverse {
+  animation: cloudDrift 22s ease-in-out infinite reverse;
+}
+
+/* Subtle page-level atmosphere mood sync */
+html[data-atmosphere='storm'] body {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 42%, #f3e8ff 100%);
+}
+
+html[data-atmosphere='nature'] body {
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 48%, #fefce8 100%);
+}

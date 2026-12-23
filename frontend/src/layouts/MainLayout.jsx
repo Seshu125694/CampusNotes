@@ -21,6 +21,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import SecurityLockOverlay from '../components/SecurityLockOverlay';
+import AtmosphereOverlay from '../components/AtmosphereOverlay';
 
 export default function MainLayout({ children }) {
   const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy, securityPass, lockApp } = useAuth();
@@ -336,6 +337,7 @@ export default function MainLayout({ children }) {
         </div>
       </footer>
       <SecurityLockOverlay />
+      <AtmosphereOverlay />
     </div>
   );
 }
