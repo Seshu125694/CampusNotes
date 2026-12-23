@@ -223,7 +223,7 @@ export default function MainLayout({ children }) {
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-sm font-bold hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700 transition-all shadow-md shadow-indigo-500/30 ring-2 ring-indigo-200/70 active:scale-95"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/30 ring-2 ring-emerald-200/70 active:scale-95"
                 >
                   <UserPlus className="w-4 h-4" />
                   Join Now
@@ -291,7 +291,7 @@ export default function MainLayout({ children }) {
                 <Link
                   to="/auth?mode=register"
                   onClick={() => setMobileOpen(false)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-sm font-bold shadow-sm"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-bold shadow-sm"
                 >
                   <UserPlus className="w-4 h-4" /> Join Now
                 </Link>

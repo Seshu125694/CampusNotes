@@ -1,23 +1,84 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, UserCheck, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  LogIn,
+  UserPlus,
+  UserCheck,
+  ShieldCheck,
+  ArrowRight,
+  CheckCircle2,
+  Crown,
+  Lock,
+  Sparkles,
+  FolderOpen,
+  BookOpenCheck,
+  Smartphone,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
+
+const SIGN_IN_HIGHLIGHTS = [
+  {
+    icon: FolderOpen,
+    title: 'Resume Study Folders',
+    desc: 'Pick up bookmarked PDFs, saved collections, and exam countdowns right where you left off.',
+  },
+  {
+    icon: Smartphone,
+    title: 'Multi-Device Security Pass',
+    desc: 'Unlock seamlessly across Web, Android, iOS, and Windows 10/11 with PIN or biometrics.',
+  },
+  {
+    icon: Lock,
+    title: 'Protected Sessions',
+    desc: 'Guarded by bcrypt password hashing, brute-force lockout, rate limiting, and JWT rotation.',
+  },
+];
+
+const JOIN_NOW_HIGHLIGHTS = [
+  {
+    icon: BookOpenCheck,
+    title: 'Free Starter Plan Included',
+    desc: 'Get instant access to verified unit-wise notes, lab manuals, and previous exam papers.',
+  },
+  {
+    icon: Sparkles,
+    title: 'AI Study Studio Access',
+    desc: 'Turn dense PDFs into concise summaries, flip flashcards, and timed revision quizzes.',
+  },
+  {
+    icon: Crown,
+    title: 'Upgrade Anytime',
+    desc: 'Start at ₹0 forever and switch to Pro Student or Campus Plus whenever exam season hits.',
+  },
+];
 
 export default function AuthPage() {
   const { login, register, taxonomy } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [mode, setMode] = useState(searchParams.get('mode') === 'register' ? 'register' : 'login');
 
   useEffect(() => {
-    if (searchParams.get('mode') === 'register') {
-      setMode('register');
-    }
+    const paramMode = searchParams.get('mode');
+    setMode(paramMode === 'register' ? 'register' : 'login');
+    setError('');
   }, [searchParams]);
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError('');
+    if (nextMode === 'register') {
+      setRole('student');
+      setSearchParams({ mode: 'register' });
+    } else {
+      setSearchParams({});
+    }
+  };
+
   const [role, setRole] = useState('student');
   const [form, setForm] = useState({
     fullName: '',
@@ -30,6 +91,9 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const isRegister = mode === 'register';
+  const highlights = isRegister ? JOIN_NOW_HIGHLIGHTS : SIGN_IN_HIGHLIGHTS;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -41,7 +105,7 @@ export default function AuthPage() {
         navigate(user.role !== 'student' ? '/admin' : '/');
       } else {
         const user = await register(form);
-        showToast(`Account created for ${user.fullName}!`);
+        showToast(`Welcome to CampusNotes, ${user.fullName}! Free Starter plan activated.`);
         navigate('/dashboard');
       }
     } catch (err) {
@@ -66,186 +130,321 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-12 animate-fade-up">
-      <div className="bg-white/95 backdrop-blur-md border border-indigo-100 rounded-3xl p-7 shadow-xl shadow-indigo-900/10">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/30">
-            <BookOpen className="w-5 h-5" />
-          </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 animate-fade-up">
+      <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden shadow-2xl shadow-indigo-900/15 border border-indigo-100 bg-white">
+        {/* Left Variance Panel — Distinct Theme & Content per Mode */}
+        <aside
+          className={`lg:col-span-5 p-7 sm:p-9 text-white flex flex-col justify-between transition-all duration-300 ${
+            isRegister
+              ? 'bg-gradient-to-br from-emerald-700 via-teal-700 to-cyan-700'
+              : 'bg-gradient-to-br from-indigo-900 via-indigo-800 to-violet-900'
+          }`}
+        >
           <div>
-            <h1 className="font-editorial text-2xl font-bold text-[#13294B]">
-              {mode === 'login' ? 'Welcome back to CampusNotes' : 'Create Student Account'}
-            </h1>
-            <p className="text-xs text-slate-500">
-              {mode === 'login'
-                ? 'Protected with rate limiting, bcrypt & JWT sessions'
-                : 'Join your college academic resource library'}
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                isRegister
+                  ? 'bg-amber-300/20 border-amber-200/40 text-amber-100'
+                  : 'bg-white/15 border-white/25 text-indigo-100'
+              }`}
+            >
+              {isRegister ? <Sparkles className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+              {isRegister ? 'New Member • Free Forever' : 'Returning Member Access'}
+            </span>
+
+            <h2 className="font-editorial text-3xl font-bold mt-4 leading-tight">
+              {isRegister ? 'Build your smartest semester yet.' : 'Your study space is waiting.'}
+            </h2>
+            <p className="text-sm mt-2.5 text-white/80 leading-relaxed">
+              {isRegister
+                ? 'Join students sharing verified college notes, lab records, and exam strategies — no credit card required.'
+                : 'Sign in with your college email to sync bookmarks, manage uploads, and keep your exam prep on track.'}
             </p>
+
+            <div className="mt-7 space-y-4">
+              {highlights.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.title} className="flex items-start gap-3">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                        isRegister
+                          ? 'bg-white/15 border-white/20 text-amber-200'
+                          : 'bg-white/10 border-white/20 text-cyan-200'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-white">{item.title}</p>
+                      <p className="text-xs text-white/75 mt-0.5 leading-relaxed">{item.desc}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F4F1EA] mb-5">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setError('');
-            }}
-            className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
-              mode === 'login' ? 'bg-white text-[#13294B] shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('register');
-              setRole('student');
-              setError('');
-            }}
-            className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
-              mode === 'register' ? 'bg-white text-[#13294B] shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Student Register
-          </button>
-        </div>
+          <div className="mt-8 pt-5 border-t border-white/20 flex items-center justify-between gap-3">
+            {isRegister ? (
+              <Link
+                to="/plans"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 hover:text-white transition-colors"
+              >
+                <Crown className="w-4 h-4" />
+                Compare Free, Pro &amp; Campus Plans
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => switchMode('register')}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-200 hover:text-white transition-colors"
+              >
+                New to CampusNotes? Join Free
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </aside>
 
-        {mode === 'login' && (
-          <div className="flex items-center gap-2 mb-5">
-            <button
-              type="button"
-              onClick={() => setRole('student')}
-              className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
-                role === 'student'
-                  ? 'border-[#13294B] bg-[#13294B]/6 text-[#13294B]'
-                  : 'border-[#E5E0D5] text-slate-600'
+        {/* Right Form Panel */}
+        <div className="lg:col-span-7 p-7 sm:p-9">
+          <div className="flex items-center gap-3 mb-6">
+            <div
+              className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md ${
+                isRegister
+                  ? 'bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/30'
+                  : 'bg-gradient-to-br from-indigo-600 to-violet-600 shadow-indigo-500/30'
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5" /> Student
+              {isRegister ? <UserPlus className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
+            </div>
+            <div>
+              <h1 className="font-editorial text-2xl font-bold text-slate-900">
+                {isRegister ? 'Join Now — Free Account' : 'Sign In to CampusNotes'}
+              </h1>
+              <p className="text-xs text-slate-500">
+                {isRegister
+                  ? 'Starts on Free Starter (₹0) • Instant activation'
+                  : 'Access your student workspace or admin console'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 mb-5">
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className={`py-2.5 rounded-lg text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 ${
+                !isRegister
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-indigo-700'
+              }`}
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              Sign In
             </button>
             <button
               type="button"
-              onClick={() => setRole('admin')}
-              className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
-                role === 'admin'
-                  ? 'border-[#13294B] bg-[#13294B]/6 text-[#13294B]'
-                  : 'border-[#E5E0D5] text-slate-600'
+              onClick={() => switchMode('register')}
+              className={`py-2.5 rounded-lg text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 ${
+                isRegister
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-emerald-700'
               }`}
             >
-              <ShieldCheck className="w-3.5 h-3.5" /> Admin
+              <UserPlus className="w-3.5 h-3.5" />
+              Join Now
             </button>
           </div>
-        )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === 'register' && (
-            <>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={form.fullName}
-                  onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                  placeholder="Priya Verma"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DCD5C7] text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Roll Number</label>
-                  <input
-                    type="text"
-                    value={form.rollNumber}
-                    onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
-                    placeholder="CSE-24-101"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DCD5C7] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
-                  <select
-                    value={form.departmentId}
-                    onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCD5C7] text-sm bg-white"
-                  >
-                    {taxonomy.departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.code}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </>
-          )}
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">College Email</label>
-            <input
-              type="email"
-              required
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder={role === 'admin' ? 'admin@campusnotes.edu' : 'aarav@campusnotes.edu'}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DCD5C7] text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DCD5C7] text-sm"
-            />
-            {mode === 'register' && <PasswordStrengthMeter password={form.password} />}
-          </div>
-
-          {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
-              {error}
+          {!isRegister && (
+            <div className="flex items-center gap-2 mb-5">
+              <button
+                type="button"
+                onClick={() => setRole('student')}
+                className={`flex-1 py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  role === 'student'
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" /> Student Login
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole('admin')}
+                className={`flex-1 py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  role === 'admin'
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" /> Admin Login
+              </button>
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-sm font-bold hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700 shadow-md shadow-indigo-500/25 transition-all active:scale-95 inline-flex items-center justify-center gap-2 disabled:opacity-60"
-          >
-            {submitting ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
+          {isRegister && (
+            <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                Included: <strong>Free Starter</strong> (₹0/mo)
+              </span>
+              <Link to="/plans" className="font-bold text-emerald-700 hover:underline shrink-0">
+                View Pro Plans
+              </Link>
+            </div>
+          )}
 
-        <div className="mt-6 pt-5 border-t border-[#EFECE4]">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-            Instant Demo Accounts
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {isRegister && (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.fullName}
+                    onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                    placeholder="Priya Verma"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Roll Number</label>
+                    <input
+                      type="text"
+                      value={form.rollNumber}
+                      onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
+                      placeholder="CSE-24-101"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
+                    <select
+                      value={form.departmentId}
+                      onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    >
+                      {taxonomy.departments.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+                    <select
+                      value={form.semesterId}
+                      onChange={(e) => setForm({ ...form, semesterId: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    >
+                      {taxonomy.semesters.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">College Email</label>
+              <input
+                type="email"
+                required
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder={!isRegister && role === 'admin' ? 'admin@campusnotes.edu' : 'student@campusnotes.edu'}
+                className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 ${
+                  isRegister ? 'focus:ring-emerald-400' : 'focus:ring-indigo-400'
+                }`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+              <input
+                type="password"
+                required
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="••••••••"
+                className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 ${
+                  isRegister ? 'focus:ring-emerald-400' : 'focus:ring-indigo-400'
+                }`}
+              />
+              {isRegister && <PasswordStrengthMeter password={form.password} />}
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                {error}
+              </div>
+            )}
+
             <button
-              type="button"
-              onClick={() => quickLogin('aarav@campusnotes.edu', 'Student@123', 'student')}
-              className="px-3 py-2 rounded-xl border border-[#E5E0D5] bg-[#FAF8F4] hover:bg-[#EFECE4] text-left transition-colors"
+              type="submit"
+              disabled={submitting}
+              className={`w-full py-3 rounded-xl text-white text-sm font-bold shadow-md transition-all active:scale-95 inline-flex items-center justify-center gap-2 disabled:opacity-60 ${
+                isRegister
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/25'
+                  : 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 shadow-indigo-500/25'
+              }`}
             >
-              <p className="text-xs font-bold text-[#13294B]">Demo Student</p>
-              <p className="text-[11px] text-slate-500 font-code">aarav@campusnotes.edu</p>
+              {submitting
+                ? 'Please wait…'
+                : isRegister
+                ? 'Create Free Account'
+                : `Sign In as ${role === 'admin' ? 'Admin' : 'Student'}`}
+              <ArrowRight className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => quickLogin('admin@campusnotes.edu', 'Admin@123', 'admin')}
-              className="px-3 py-2 rounded-xl border border-[#E5E0D5] bg-[#FAF8F4] hover:bg-[#EFECE4] text-left transition-colors"
-            >
-              <p className="text-xs font-bold text-[#0F766E]">Demo Admin</p>
-              <p className="text-[11px] text-slate-500 font-code">admin@campusnotes.edu</p>
-            </button>
-          </div>
+          </form>
+
+          {!isRegister ? (
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                Instant Demo Accounts
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => quickLogin('aarav@campusnotes.edu', 'Student@123', 'student')}
+                  className="px-3.5 py-2.5 rounded-xl border border-indigo-100 bg-indigo-50/60 hover:bg-indigo-100/70 text-left transition-colors"
+                >
+                  <p className="text-xs font-bold text-indigo-800">Demo Student</p>
+                  <p className="text-[11px] text-slate-500 font-code">aarav@campusnotes.edu</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickLogin('admin@campusnotes.edu', 'Admin@123', 'admin')}
+                  className="px-3.5 py-2.5 rounded-xl border border-teal-100 bg-teal-50/60 hover:bg-teal-100/70 text-left transition-colors"
+                >
+                  <p className="text-xs font-bold text-teal-800">Demo Admin</p>
+                  <p className="text-[11px] text-slate-500 font-code">admin@campusnotes.edu</p>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-6 pt-5 border-t border-slate-100 text-center text-xs text-slate-600">
+              Already have a CampusNotes account?{' '}
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="font-bold text-indigo-700 hover:underline"
+              >
+                Sign In here
+              </button>
+            </p>
+          )}
         </div>
       </div>
     </div>
