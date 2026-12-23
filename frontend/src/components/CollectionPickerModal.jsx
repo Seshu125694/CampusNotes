@@ -61,8 +61,8 @@ export default function CollectionPickerModal({ note, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-      <div className="bg-white border border-indigo-100 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl animate-fade-up">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto overscroll-contain">
+      <div className="my-auto bg-white border border-indigo-100 rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto overscroll-contain shadow-2xl animate-fade-up">
         <div className="px-5 py-4 border-b border-indigo-50 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-fuchsia-50">
           <div className="flex items-center gap-2 min-w-0">
             <FolderPlus className="w-4 h-4 text-indigo-700 shrink-0" />

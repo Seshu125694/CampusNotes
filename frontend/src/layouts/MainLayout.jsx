@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Upload,
@@ -25,6 +25,12 @@ export default function MainLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [apiHealth, setApiHealth] = useState({ status: 'checking', database: '' });
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    setNotifOpen(false);
+    setMobileOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     api
@@ -51,7 +57,7 @@ export default function MainLayout({ children }) {
     <div
       contentEditable={false}
       suppressContentEditableWarning
-      className="min-h-[100dvh] flex flex-col bg-gradient-to-br from-indigo-50/70 via-sky-50/50 to-fuchsia-50/60 text-slate-900 select-none pb-[env(safe-area-inset-bottom)]"
+      className="min-h-[100dvh] flex flex-col overflow-x-clip bg-gradient-to-br from-indigo-50/70 via-sky-50/50 to-fuchsia-50/60 text-slate-900 select-none pb-[env(safe-area-inset-bottom)]"
     >
       {/* Frosted Glass Navbar */}
       <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/80 backdrop-blur-xl shadow-xs pt-[env(safe-area-inset-top)]">

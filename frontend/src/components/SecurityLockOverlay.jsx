@@ -48,8 +48,8 @@ export default function SecurityLockOverlay() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-gradient-to-br from-indigo-950 via-violet-900 to-fuchsia-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white/95 backdrop-blur-xl rounded-3xl p-7 shadow-2xl border border-white/40 text-center animate-fade-up">
+    <div className="fixed inset-0 z-50 bg-gradient-to-br from-indigo-950 via-violet-900 to-fuchsia-900 flex items-center justify-center p-4 overflow-y-auto overscroll-contain">
+      <div className="my-auto w-full max-w-sm bg-white/95 backdrop-blur-xl rounded-3xl p-6 sm:p-7 shadow-2xl border border-white/40 text-center animate-fade-up">
         <img
           src="/icon-192.png"
           alt="CampusNotes"

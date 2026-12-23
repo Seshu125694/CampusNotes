@@ -166,8 +166,13 @@ async function listNotes(req, res) {
       params.push(Number(unit));
     }
     if (fileType) {
-      where.push('UPPER(n.file_type) = ?');
-      params.push(String(fileType).toUpperCase());
+      const normalizedType = String(fileType).toUpperCase();
+      if (normalizedType === 'PPT') {
+        where.push("UPPER(n.file_type) IN ('PPT', 'PPTX')");
+      } else {
+        where.push('UPPER(n.file_type) = ?');
+        params.push(normalizedType);
+      }
     }
 
     let orderBy = 'n.created_at DESC';

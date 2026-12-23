@@ -583,7 +583,8 @@ export default function DashboardPage() {
           {history.length === 0 ? (
             <p className="p-8 text-center text-sm text-slate-500">No downloads recorded yet.</p>
           ) : (
-            <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-sm">
               <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-5 py-3">Resource</th>
@@ -618,6 +619,7 @@ export default function DashboardPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       ) : (

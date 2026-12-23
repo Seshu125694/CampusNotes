@@ -174,7 +174,7 @@ export default function HomePage() {
           <select
             value={filters.subjectId}
             onChange={(e) => updateFilter('subjectId', e.target.value)}
-            className="px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/50 text-xs font-semibold text-slate-700 max-w-[220px]"
+            className="w-full sm:w-auto px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/50 text-xs font-semibold text-slate-700 sm:max-w-[220px]"
           >
             <option value="">All Subjects</option>
             {filteredSubjects.map((sub) => (

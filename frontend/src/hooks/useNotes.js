@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 
 export function useNotes(initialFilters = {}) {
@@ -16,8 +16,10 @@ export function useNotes(initialFilters = {}) {
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestIdRef = useRef(0);
 
   const fetchNotes = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
@@ -29,17 +31,27 @@ export function useNotes(initialFilters = {}) {
       });
       const qs = params.toString();
       const data = await api.get(`/notes${qs ? `?${qs}` : ''}`);
-      setNotes(data.notes || []);
+      if (reqId === requestIdRef.current) {
+        setNotes(data.notes || []);
+      }
     } catch (err) {
-      setError(err.message || 'Could not load notes');
+      if (reqId === requestIdRef.current) {
+        setError(err.message || 'Could not load notes');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [filters]);
 
   useEffect(() => {
-    fetchNotes();
-  }, [fetchNotes]);
+    const delay = filters.search ? 240 : 0;
+    const timer = setTimeout(() => {
+      fetchNotes();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [fetchNotes, filters.search]);
 
   const updateFilter = (key, value) => {
     setFilters((prev) => ({

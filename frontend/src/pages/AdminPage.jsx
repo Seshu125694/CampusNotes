@@ -240,7 +240,8 @@ export default function AdminPage() {
               <Download className="w-3.5 h-3.5" /> Export CSV
             </button>
           </div>
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[660px] text-left text-sm">
             <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-3">Note &amp; Author</th>
@@ -309,6 +310,7 @@ export default function AdminPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       ) : tab === 'analytics' ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -364,7 +366,8 @@ export default function AdminPage() {
         </div>
       ) : tab === 'students' ? (
         <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-3">Student</th>
@@ -407,6 +410,7 @@ export default function AdminPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       ) : tab === 'taxonomy' ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -496,7 +500,8 @@ export default function AdminPage() {
           {reports.length === 0 ? (
             <p className="p-8 text-center text-sm text-slate-500">No content reports filed.</p>
           ) : (
-            <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-sm">
               <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-5 py-3">Reported Resource</th>
@@ -543,6 +548,7 @@ export default function AdminPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       ) : (
@@ -573,7 +579,8 @@ export default function AdminPage() {
               <Download className="w-3.5 h-3.5" /> Export CSV
             </button>
           </div>
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[660px] text-left text-sm">
             <thead className="bg-[#FAF8F4] border-b border-[#E5E0D5] text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-3">Event</th>
@@ -608,6 +615,7 @@ export default function AdminPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>
