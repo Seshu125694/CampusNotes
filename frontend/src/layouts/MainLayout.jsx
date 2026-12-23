@@ -303,10 +303,10 @@ export default function MainLayout({ children }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 relative z-10">{children}</main>
 
       {/* Colourful Footer */}
-      <footer className="border-t border-indigo-100 bg-white/80 backdrop-blur-md mt-16">
+      <footer className="relative z-10 border-t border-indigo-100 bg-white/80 backdrop-blur-md mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <p className="font-editorial text-lg font-bold bg-gradient-to-r from-indigo-700 to-fuchsia-600 bg-clip-text text-transparent">
