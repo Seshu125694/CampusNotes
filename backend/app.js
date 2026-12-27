@@ -9,6 +9,7 @@ const { seedIfEmpty } = require('./services/seedService');
 const { validateStorageConfiguration } = require('./services/storageService');
 const { enforceUnpaidSubscriptionHolds } = require('./controllers/authController');
 const { getMaintenanceStatus } = require('./services/standingService');
+const { getAutoMaintenanceStatus, startAutoMaintenanceScheduler } = require('./services/maintenanceService');
 const { apiLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/authRoutes');
 const notesRoutes = require('./routes/notesRoutes');
@@ -40,13 +41,17 @@ app.get('/api/health', async (_req, res) => {
   try {
     await db.initDatabase();
     const dbInfo = db.getDatabaseInfo();
-    const maintenance = await getMaintenanceStatus();
+    const [maintenance, autoMaintenance] = await Promise.all([
+      getMaintenanceStatus(),
+      getAutoMaintenanceStatus(),
+    ]);
     res.json({
       status: 'ok',
       service: 'campusnotes-api',
       database: dbInfo.client,
       databaseInfo: dbInfo,
       maintenance,
+      autoMaintenance,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
@@ -100,6 +105,7 @@ async function prepareApp() {
   validateStorageConfiguration();
   await seedIfEmpty();
   await enforceUnpaidSubscriptionHolds();
+  startAutoMaintenanceScheduler();
   return app;
 }
 

@@ -27,7 +27,7 @@ export default function MainLayout({ children }) {
   const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy, securityPass, lockApp } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [apiHealth, setApiHealth] = useState({ status: 'checking', database: '' });
+  const [apiHealth, setApiHealth] = useState({ status: 'checking', database: '', autoMaintenance: null, maintenance: null });
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -39,8 +39,15 @@ export default function MainLayout({ children }) {
   useEffect(() => {
     api
       .get('/health')
-      .then((res) => setApiHealth({ status: 'ok', database: res.database || 'sqlite' }))
-      .catch(() => setApiHealth({ status: 'offline', database: '' }));
+      .then((res) =>
+        setApiHealth({
+          status: 'ok',
+          database: res.database || 'sqlite',
+          autoMaintenance: res.autoMaintenance || null,
+          maintenance: res.maintenance || null,
+        })
+      )
+      .catch(() => setApiHealth({ status: 'offline', database: '', autoMaintenance: null, maintenance: null }));
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -302,6 +309,13 @@ export default function MainLayout({ children }) {
         )}
       </header>
 
+      {/* Global Maintenance Banner */}
+      {apiHealth.maintenance?.enabled && (
+        <div className="relative z-20 bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs font-semibold text-amber-900">
+          Maintenance Notice: {apiHealth.maintenance.message}
+        </div>
+      )}
+
       {/* Main Content */}
       <main className="flex-1 relative z-10">{children}</main>
 
@@ -333,6 +347,12 @@ export default function MainLayout({ children }) {
               <Cloud className="w-3.5 h-3.5 text-indigo-600" />
               Storage: {taxonomy.storage?.provider === 's3' ? 'AWS S3' : 'Local / S3 Ready'}
             </span>
+            {apiHealth.autoMaintenance?.enabled && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-sky-500" />
+                Auto-Maint: Every {apiHealth.autoMaintenance.intervalDays || 7}d
+              </span>
+            )}
           </div>
         </div>
       </footer>

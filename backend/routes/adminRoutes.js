@@ -29,5 +29,7 @@ router.post('/students/:id/warning', adminController.issueWarning);
 router.post('/students/:id/unblock', adminController.unblockStudent);
 router.get('/maintenance', adminController.getMaintenance);
 router.post('/maintenance', adminController.updateMaintenance);
+router.post('/maintenance/run-now', adminController.runMaintenanceCycle);
+router.post('/maintenance/schedule', adminController.updateAutoMaintenanceSchedule);
 
 module.exports = router;

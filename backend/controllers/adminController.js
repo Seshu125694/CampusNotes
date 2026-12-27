@@ -7,6 +7,11 @@ const {
   getMaintenanceStatus,
   setMaintenanceStatus,
 } = require('../services/standingService');
+const {
+  getAutoMaintenanceStatus,
+  updateAutoMaintenanceConfig,
+  runAutoMaintenanceNow,
+} = require('../services/maintenanceService');
 const { sanitizeText } = require('../middleware/validate');
 
 async function getAnalytics(_req, res) {
@@ -451,10 +456,54 @@ async function unblockStudent(req, res) {
 
 async function getMaintenance(_req, res) {
   try {
-    const maintenance = await getMaintenanceStatus();
-    return res.json({ maintenance });
+    const [maintenance, autoMaintenance] = await Promise.all([
+      getMaintenanceStatus(),
+      getAutoMaintenanceStatus(),
+    ]);
+    return res.json({ maintenance, autoMaintenance });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to load maintenance status' });
+  }
+}
+
+async function runMaintenanceCycle(req, res) {
+  try {
+    const autoMaintenance = await runAutoMaintenanceNow({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({
+      message: '7-day website maintenance cycle completed!',
+      autoMaintenance,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to run maintenance cycle' });
+  }
+}
+
+async function updateAutoMaintenanceSchedule(req, res) {
+  try {
+    const { enabled = true, intervalDays = 7 } = req.body || {};
+    const autoMaintenance = await updateAutoMaintenanceConfig({
+      enabled: Boolean(enabled),
+      intervalDays: Number(intervalDays) || 7,
+    });
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'AUTO_MAINTENANCE_UPDATED',
+      details: `${autoMaintenance.enabled ? 'Enabled' : 'Paused'} (every ${autoMaintenance.intervalDays} days)`,
+      ipAddress: req.ip,
+    });
+    return res.json({
+      message: autoMaintenance.enabled
+        ? `Auto-maintenance scheduled every ${autoMaintenance.intervalDays} days.`
+        : 'Auto-maintenance paused.',
+      autoMaintenance,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update schedule' });
   }
 }
 
@@ -500,4 +549,6 @@ module.exports = {
   unblockStudent,
   getMaintenance,
   updateMaintenance,
+  runMaintenanceCycle,
+  updateAutoMaintenanceSchedule,
 };
