@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { api } from '../services/api';
+import { api, setStoredToken } from '../services/api';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 
 const SIGN_IN_HIGHLIGHTS = [
@@ -60,7 +60,7 @@ const JOIN_NOW_HIGHLIGHTS = [
 ];
 
 export default function AuthPage() {
-  const { login, register, taxonomy } = useAuth();
+  const { login, register, refreshProfile, taxonomy } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -127,6 +127,55 @@ export default function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [dbInfo, setDbInfo] = useState(null);
+  const [adminSignup, setAdminSignup] = useState({
+    loading: false,
+    isOpen: false,
+    remainingSeconds: 0,
+    reopenDateLabel: '5/1/2027',
+    reason: '',
+  });
+
+  const loadAdminSignupStatus = async () => {
+    setAdminSignup((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await api.get('/auth/admin/signup-status');
+      if (res?.adminSignup) {
+        setAdminSignup({ loading: false, ...res.adminSignup });
+      }
+    } catch {
+      setAdminSignup((prev) => ({ ...prev, loading: false }));
+    }
+  };
+
+  useEffect(() => {
+    if (isRegister && role === 'admin') {
+      loadAdminSignupStatus();
+    }
+  }, [isRegister, role]);
+
+  useEffect(() => {
+    if (!isRegister || role !== 'admin' || !adminSignup.isOpen || adminSignup.remainingSeconds <= 0) {
+      return undefined;
+    }
+    const t = window.setInterval(() => {
+      setAdminSignup((prev) => {
+        if (prev.remainingSeconds <= 1) {
+          return {
+            ...prev,
+            isOpen: false,
+            remainingSeconds: 0,
+            reason: `The 5-minute admin account creation window has closed. Reopens on ${prev.reopenDateLabel || '5/1/2027'}.`,
+          };
+        }
+        return { ...prev, remainingSeconds: prev.remainingSeconds - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [isRegister, role, adminSignup.isOpen, adminSignup.remainingSeconds]);
+
+  const adminCountdownLabel = `${String(Math.floor((adminSignup.remainingSeconds || 0) / 60)).padStart(2, '0')}:${String(
+    (adminSignup.remainingSeconds || 0) % 60
+  ).padStart(2, '0')}`;
 
   const [resetOpen, setResetOpen] = useState(false);
   const [resetStep, setResetStep] = useState('request');
@@ -201,6 +250,19 @@ export default function AuthPage() {
         });
         showToast(`Welcome back, ${user.fullName}!`);
         navigate(user.role !== 'student' ? '/admin' : '/');
+      } else if (role === 'admin') {
+        const res = await api.post('/auth/admin/register', {
+          fullName: form.fullName.trim(),
+          email: form.email.trim(),
+          password: form.password,
+        });
+        if (res.adminSignup) {
+          setAdminSignup({ loading: false, ...res.adminSignup });
+        }
+        setStoredToken(res.token);
+        await refreshProfile();
+        showToast(`Admin account created! Further admin creation is now locked until 5/1/2027.`);
+        navigate('/admin');
       } else {
         const user = await register({
           ...form,
@@ -406,6 +468,68 @@ export default function AuthPage() {
           )}
 
           {isRegister && (
+            <div className="flex items-center gap-2 mb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setRole('student');
+                  setError('');
+                }}
+                className={`flex-1 py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  role === 'student'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" /> Student Account
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRole('admin');
+                  setError('');
+                }}
+                className={`flex-1 py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  role === 'admin'
+                    ? 'border-amber-600 bg-amber-50 text-amber-800'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" /> Admin Account (5 min)
+              </button>
+            </div>
+          )}
+
+          {isRegister && role === 'admin' && (
+            <div
+              className={`mb-5 px-3.5 py-3 rounded-xl border text-xs leading-relaxed ${
+                adminSignup.isOpen
+                  ? 'bg-amber-50 border-amber-300 text-amber-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}
+            >
+              {adminSignup.loading ? (
+                <span>Checking admin creation window…</span>
+              ) : adminSignup.isOpen ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    Admin creation window is <strong>OPEN</strong>. After creation or expiry, locked until{' '}
+                    <strong>{adminSignup.reopenDateLabel || '5/1/2027'}</strong>.
+                  </span>
+                  <span className="font-code font-extrabold text-sm px-2.5 py-1 rounded-lg bg-amber-200/70 text-amber-950 shrink-0">
+                    {adminCountdownLabel}
+                  </span>
+                </div>
+              ) : (
+                <span>
+                  <strong>Closed Until {adminSignup.reopenDateLabel || '5/1/2027'}:</strong>{' '}
+                  {adminSignup.reason || 'Admin account creation is locked after the 5-minute window.'}
+                </span>
+              )}
+            </div>
+          )}
+
+          {isRegister && role === 'student' && (
             <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
               {verifiedPayment ? (
                 <>
@@ -454,46 +578,48 @@ export default function AuthPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Roll Number</label>
-                    <input
-                      type="text"
-                      value={form.rollNumber}
-                      onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
-                      placeholder="CSE-24-101"
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                    />
+                {role === 'student' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Roll Number</label>
+                      <input
+                        type="text"
+                        value={form.rollNumber}
+                        onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
+                        placeholder="CSE-24-101"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
+                      <select
+                        value={form.departmentId}
+                        onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      >
+                        {taxonomy.departments.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+                      <select
+                        value={form.semesterId}
+                        onChange={(e) => setForm({ ...form, semesterId: e.target.value })}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      >
+                        {taxonomy.semesters.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
-                    <select
-                      value={form.departmentId}
-                      onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                    >
-                      {taxonomy.departments.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.code}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
-                    <select
-                      value={form.semesterId}
-                      onChange={(e) => setForm({ ...form, semesterId: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                    >
-                      {taxonomy.semesters.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                )}
               </>
             )}
 
@@ -562,17 +688,23 @@ export default function AuthPage() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (isRegister && role === 'admin' && !adminSignup.isOpen)}
               className={`w-full py-3 rounded-xl text-white text-sm font-bold shadow-md transition-all active:scale-95 inline-flex items-center justify-center gap-2 disabled:opacity-60 ${
                 isRegister
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/25'
+                  ? role === 'admin'
+                    ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-amber-500/25'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/25'
                   : 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 shadow-indigo-500/25'
               }`}
             >
               {submitting
                 ? 'Please wait…'
                 : isRegister
-                ? 'Create Free Account'
+                ? role === 'admin'
+                  ? adminSignup.isOpen
+                    ? `Create Admin Account (${adminCountdownLabel})`
+                    : 'Admin Signup Locked Until 5/1/2027'
+                  : 'Create Free Account'
                 : `Sign In as ${role === 'admin' ? 'Admin' : 'Student'}`}
               <ArrowRight className="w-4 h-4" />
             </button>

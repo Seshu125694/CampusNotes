@@ -1022,3 +1022,51 @@ test('Rewards, penalties, >7 warnings 24h auto-block, unblock, and account maint
   assert.equal(healthAfter.autoMaintenance.durationMinutes, 20);
   assert.ok(healthAfter.autoMaintenance.lastRun);
 });
+
+test('Admin account creation window opens for 5 minutes and locks until 5/1/2027 after use', async () => {
+  await db.execute(
+    "DELETE FROM site_settings WHERE setting_key IN ('admin_signup_locked_until', 'admin_signup_window_ends_at', 'admin_signup_lock_reason')"
+  );
+
+  // Check window opens for 5 minutes
+  const statusRes = await fetch(`${baseUrl}/api/auth/admin/signup-status`);
+  assert.equal(statusRes.status, 200);
+  const statusJson = await statusRes.json();
+  assert.equal(statusJson.adminSignup.isOpen, true);
+  assert.ok(statusJson.adminSignup.remainingSeconds > 200 && statusJson.adminSignup.remainingSeconds <= 300);
+  assert.equal(statusJson.adminSignup.reopenDateLabel, '5/1/2027');
+
+  // Create one admin account inside the 5-minute window
+  const adminEmail = `temp-admin-${Date.now()}@campusnotes.edu`;
+  const regRes = await fetch(`${baseUrl}/api/auth/admin/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Window Admin',
+      email: adminEmail,
+      password: 'StrongPassword1',
+    }),
+  });
+  assert.equal(regRes.status, 201);
+  const regJson = await regRes.json();
+  assert.equal(regJson.adminSignup.isOpen, false);
+  assert.equal(regJson.adminSignup.reopenDateLabel, '5/1/2027');
+
+  // Second attempt must be blocked until 5/1/2027 (403 ADMIN_SIGNUP_LOCKED)
+  const blockedRes = await fetch(`${baseUrl}/api/auth/admin/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Second Admin',
+      email: `second-admin-${Date.now()}@campusnotes.edu`,
+      password: 'StrongPassword1',
+    }),
+  });
+  assert.equal(blockedRes.status, 403);
+  const blockedJson = await blockedRes.json();
+  assert.equal(blockedJson.code, 'ADMIN_SIGNUP_LOCKED');
+  assert.match(blockedJson.error, /5\/1\/2027/);
+
+  // Cleanup test admin row
+  await db.execute('DELETE FROM admins WHERE email = ?', [adminEmail]);
+});

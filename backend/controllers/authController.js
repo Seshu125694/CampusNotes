@@ -1486,6 +1486,183 @@ async function resetPassword(req, res) {
   }
 }
 
+async function getSettingValue(key) {
+  const row = await db.queryOne('SELECT setting_value FROM site_settings WHERE setting_key = ?', [key]);
+  return row ? row.setting_value : null;
+}
+
+async function setSettingValue(key, value) {
+  const strVal = String(value ?? '');
+  const existing = await db.queryOne('SELECT setting_key FROM site_settings WHERE setting_key = ?', [key]);
+  if (existing) {
+    await db.execute(
+      'UPDATE site_settings SET setting_value = ?, updated_at = CURRENT_TIMESTAMP WHERE setting_key = ?',
+      [strVal, key]
+    );
+  } else {
+    await db.execute('INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?)', [key, strVal]);
+  }
+}
+
+const ADMIN_SIGNUP_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+const ADMIN_SIGNUP_REOPEN_AT_MS = Date.parse('2027-01-04T18:30:00.000Z'); // 5/1/2027 00:00 IST
+const ADMIN_SIGNUP_REOPEN_LABEL = '5/1/2027';
+
+async function getAdminSignupWindowState() {
+  const now = Date.now();
+  const lockedUntilRaw = await getSettingValue('admin_signup_locked_until');
+  const windowEndsRaw = await getSettingValue('admin_signup_window_ends_at');
+  const reasonRaw = await getSettingValue('admin_signup_lock_reason');
+
+  // If currently locked until 5/1/2027
+  if (lockedUntilRaw && now < Number(lockedUntilRaw)) {
+    return {
+      isOpen: false,
+      remainingSeconds: 0,
+      windowEndsAt: windowEndsRaw ? Number(windowEndsRaw) : null,
+      lockedUntil: Number(lockedUntilRaw),
+      reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
+      reason: reasonRaw || `Admin account creation is closed until ${ADMIN_SIGNUP_REOPEN_LABEL}.`,
+    };
+  }
+
+  // If we have not initialized the 5-minute window yet (or lock expired on/after 5/1/27)
+  if (!windowEndsRaw || (lockedUntilRaw && now >= Number(lockedUntilRaw))) {
+    const endsAt = now + ADMIN_SIGNUP_WINDOW_MS;
+    await setSettingValue('admin_signup_window_ends_at', String(endsAt));
+    await setSettingValue('admin_signup_locked_until', '0');
+    await setSettingValue('admin_signup_lock_reason', '');
+    return {
+      isOpen: true,
+      remainingSeconds: Math.ceil(ADMIN_SIGNUP_WINDOW_MS / 1000),
+      windowEndsAt: endsAt,
+      lockedUntil: null,
+      reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
+      reason: '',
+    };
+  }
+
+  const endsAt = Number(windowEndsRaw);
+  if (now < endsAt) {
+    return {
+      isOpen: true,
+      remainingSeconds: Math.max(0, Math.ceil((endsAt - now) / 1000)),
+      windowEndsAt: endsAt,
+      lockedUntil: null,
+      reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
+      reason: '',
+    };
+  }
+
+  // Window expired after 5 minutes -> lock until 5/1/2027
+  const lockUntil = Math.max(ADMIN_SIGNUP_REOPEN_AT_MS, now + 1000);
+  const lockReason = `The 5-minute admin account creation window has closed. Reopens on ${ADMIN_SIGNUP_REOPEN_LABEL}.`;
+  await setSettingValue('admin_signup_locked_until', String(lockUntil));
+  await setSettingValue('admin_signup_lock_reason', lockReason);
+
+  return {
+    isOpen: false,
+    remainingSeconds: 0,
+    windowEndsAt: endsAt,
+    lockedUntil: lockUntil,
+    reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
+    reason: lockReason,
+  };
+}
+
+async function getAdminSignupStatus(_req, res) {
+  try {
+    const status = await getAdminSignupWindowState();
+    return res.json({ adminSignup: status });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to check admin signup status' });
+  }
+}
+
+async function registerAdmin(req, res) {
+  try {
+    const windowState = await getAdminSignupWindowState();
+    if (!windowState.isOpen) {
+      return res.status(403).json({
+        error: windowState.reason || `Admin account creation is closed until ${ADMIN_SIGNUP_REOPEN_LABEL}.`,
+        code: 'ADMIN_SIGNUP_LOCKED',
+        lockedUntil: windowState.lockedUntil,
+        reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
+      });
+    }
+
+    const { fullName, email, password } = req.body || {};
+    const cleanName = sanitizeText(fullName, 120);
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+
+    if (!cleanName || !normalizedEmail || !password) {
+      return res.status(400).json({ error: 'Full name, email, and password are required' });
+    }
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
+
+    const pwError = validatePasswordStrength(password);
+    if (pwError) {
+      return res.status(400).json({ error: pwError });
+    }
+
+    const existingAdmin = await db.queryOne('SELECT id FROM admins WHERE email = ?', [normalizedEmail]);
+    if (existingAdmin) {
+      return res.status(409).json({ error: 'An admin account with this email already exists' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const result = await db.execute(
+      `INSERT INTO admins (full_name, email, password_hash, role) VALUES (?, ?, ?, 'moderator')`,
+      [cleanName, normalizedEmail, passwordHash]
+    );
+
+    const admin = await db.queryOne('SELECT id, full_name, email, role FROM admins WHERE id = ?', [result.insertId]);
+
+    // Immediately lock admin account creation until 5/1/2027 after creation
+    const lockUntil = Math.max(ADMIN_SIGNUP_REOPEN_AT_MS, Date.now() + 1000);
+    const lockReason = `An admin account was created during this window. Admin signup is locked until ${ADMIN_SIGNUP_REOPEN_LABEL}.`;
+    await setSettingValue('admin_signup_locked_until', String(lockUntil));
+    await setSettingValue('admin_signup_lock_reason', lockReason);
+
+    const token = signToken({ id: admin.id, email: admin.email, role: admin.role || 'moderator' });
+
+    await logAudit({
+      actorEmail: admin.email,
+      actorRole: admin.role || 'moderator',
+      action: 'ADMIN_REGISTER',
+      targetType: 'admin',
+      targetId: admin.id,
+      details: `Created admin account inside 5-min window; locked until ${ADMIN_SIGNUP_REOPEN_LABEL}`,
+      ipAddress: req.ip,
+    });
+
+    return res.status(201).json({
+      token,
+      user: {
+        id: admin.id,
+        fullName: admin.full_name,
+        email: admin.email,
+        role: admin.role || 'moderator',
+        isAdmin: true,
+      },
+      adminSignup: {
+        isOpen: false,
+        remainingSeconds: 0,
+        lockedUntil: lockUntil,
+        reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
+        reason: lockReason,
+      },
+    });
+  } catch (err) {
+    if (err?.code === '23505' || err?.code === 'ER_DUP_ENTRY' || /UNIQUE constraint/i.test(err?.message || '')) {
+      return res.status(409).json({ error: 'An admin account with this email already exists' });
+    }
+    return res.status(500).json({ error: err.message || 'Admin registration failed' });
+  }
+}
+
 async function getStanding(req, res) {
   try {
     const standing = await getStudentStanding(req.user.id);
@@ -1497,6 +1674,8 @@ async function getStanding(req, res) {
 
 module.exports = {
   register,
+  registerAdmin,
+  getAdminSignupStatus,
   login,
   logout,
   forgotPassword,
