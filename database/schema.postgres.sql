@@ -259,6 +259,16 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Safe schema evolution for pre-existing PostgreSQL tables (MUST run BEFORE indexes!)
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS search_vector tsvector GENERATED ALWAYS AS (
+  to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '') || ' ' || coalesce(tags, ''))
+) STORED;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS guest_email VARCHAR(160);
+ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS registration_token VARCHAR(120);
+ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS registration_used INTEGER NOT NULL DEFAULT 0;
+
 -- Performance, Partial, Lower-Case Email, JSONB & Full-Text Search Indexes
 CREATE INDEX IF NOT EXISTS idx_students_email ON students(email);
 CREATE INDEX IF NOT EXISTS idx_students_email_lower ON students(LOWER(email));
@@ -274,13 +284,6 @@ CREATE INDEX IF NOT EXISTS idx_discussions_note_id ON note_discussions(note_id);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_student ON bookmarks(student_id);
 CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(email);
 CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, user_role);
-
--- Safe schema evolution for pre-existing PostgreSQL tables
-ALTER TABLE notes ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS guest_email VARCHAR(160);
-ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS registration_token VARCHAR(120);
-ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS registration_used INTEGER NOT NULL DEFAULT 0;
 
 -- Auto-updating updated_at PL/pgSQL Trigger
 CREATE OR REPLACE FUNCTION set_updated_at()
