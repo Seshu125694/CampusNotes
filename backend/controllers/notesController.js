@@ -141,7 +141,8 @@ async function listNotes(req, res) {
 
     if (search && String(search).trim()) {
       const q = `%${String(search).trim()}%`;
-      where.push('(n.title LIKE ? OR n.description LIKE ? OR n.tags LIKE ? OR sub.name LIKE ? OR sub.code LIKE ?)');
+      const op = db.getClientType() === 'postgres' ? 'ILIKE' : 'LIKE';
+      where.push(`(n.title ${op} ? OR n.description ${op} ? OR n.tags ${op} ? OR sub.name ${op} ? OR sub.code ${op} ?)`);
       params.push(q, q, q, q, q);
     }
 

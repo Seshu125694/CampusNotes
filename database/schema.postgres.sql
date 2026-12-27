@@ -75,6 +75,10 @@ CREATE TABLE IF NOT EXISTS notes (
   rejection_reason VARCHAR(255),
   download_count INTEGER DEFAULT 0,
   tags VARCHAR(255),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  search_vector tsvector GENERATED ALWAYS AS (
+    to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '') || ' ' || coalesce(tags, ''))
+  ) STORED,
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
@@ -150,6 +154,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   target_type VARCHAR(40),
   target_id INTEGER,
   details TEXT,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
   ip_address VARCHAR(45),
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
@@ -233,7 +238,70 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Performance, Partial, Lower-Case Email, JSONB & Full-Text Search Indexes
 CREATE INDEX IF NOT EXISTS idx_students_email ON students(email);
+CREATE INDEX IF NOT EXISTS idx_students_email_lower ON students(LOWER(email));
 CREATE INDEX IF NOT EXISTS idx_notes_status ON notes(status);
 CREATE INDEX IF NOT EXISTS idx_notes_subject ON notes(subject_id);
+CREATE INDEX IF NOT EXISTS idx_notes_approved_created ON notes(created_at DESC) WHERE status = 'approved';
+CREATE INDEX IF NOT EXISTS idx_notes_dept_sem_subj ON notes(department_id, semester_id, subject_id);
+CREATE INDEX IF NOT EXISTS idx_notes_search_gin ON notes USING GIN(search_vector);
+CREATE INDEX IF NOT EXISTS idx_notes_metadata_gin ON notes USING GIN(metadata);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_metadata_gin ON audit_logs USING GIN(metadata);
+CREATE INDEX IF NOT EXISTS idx_discussions_note_id ON note_discussions(note_id);
+CREATE INDEX IF NOT EXISTS idx_bookmarks_student ON bookmarks(student_id);
 CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(email);
+
+-- Safe schema evolution for pre-existing PostgreSQL tables
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+-- Auto-updating updated_at PL/pgSQL Trigger
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = CURRENT_TIMESTAMP;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_notes_updated_at ON notes;
+CREATE TRIGGER trg_notes_updated_at
+  BEFORE UPDATE ON notes
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_security_passes_updated_at ON security_passes;
+CREATE TRIGGER trg_security_passes_updated_at
+  BEFORE UPDATE ON security_passes
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_user_subscriptions_updated_at ON user_subscriptions;
+CREATE TRIGGER trg_user_subscriptions_updated_at
+  BEFORE UPDATE ON user_subscriptions
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Advanced Analytics Views
+CREATE OR REPLACE VIEW v_platform_summary AS
+SELECT
+  (SELECT COUNT(*) FROM students WHERE is_active = 1) AS active_students,
+  (SELECT COUNT(*) FROM notes WHERE status = 'approved') AS approved_notes,
+  (SELECT COUNT(*) FROM notes WHERE status = 'pending') AS pending_notes,
+  (SELECT COALESCE(SUM(download_count), 0) FROM notes) AS total_downloads,
+  (SELECT COUNT(*) FROM user_subscriptions WHERE plan_code <> 'free' AND status = 'active') AS paid_subscriptions,
+  (SELECT COUNT(*) FROM note_requests WHERE status = 'open') AS open_requests;
+
+CREATE OR REPLACE VIEW v_top_contributors AS
+SELECT
+  s.id AS student_id,
+  s.full_name,
+  s.avatar_color,
+  d.code AS department_code,
+  COUNT(n.id) AS uploads_count,
+  COALESCE(SUM(n.download_count), 0) AS total_downloads,
+  COALESCE((SELECT plan_code FROM user_subscriptions us WHERE us.user_id = s.id AND us.user_role = 'student' LIMIT 1), 'free') AS plan_code
+FROM students s
+LEFT JOIN departments d ON d.id = s.department_id
+LEFT JOIN notes n ON n.student_id = s.id AND n.status = 'approved'
+GROUP BY s.id, s.full_name, s.avatar_color, d.code
+ORDER BY total_downloads DESC, uploads_count DESC;
