@@ -34,7 +34,10 @@ export default function AdminPage() {
   const [maintenance, setMaintenance] = useState({ enabled: false, message: '' });
   const [autoMaintenance, setAutoMaintenance] = useState({
     enabled: true,
-    intervalDays: 7,
+    windowStartDay: 1,
+    windowEndDay: 4,
+    durationMinutes: 20,
+    scheduleLabel: 'Monthly 1–4 (20 min)',
     lastRun: null,
     nextRun: null,
     lastSummary: '',
@@ -250,7 +253,9 @@ export default function AdminPage() {
     try {
       const res = await api.post('/admin/maintenance/schedule', {
         enabled: autoMaintenance.enabled,
-        intervalDays: Number(autoMaintenance.intervalDays) || 7,
+        windowStartDay: Number(autoMaintenance.windowStartDay) || 1,
+        windowEndDay: Number(autoMaintenance.windowEndDay) || 4,
+        durationMinutes: Number(autoMaintenance.durationMinutes) || 20,
       });
       if (res.autoMaintenance) setAutoMaintenance(res.autoMaintenance);
       showToast(res.message || 'Auto-maintenance schedule saved.');
@@ -836,7 +841,7 @@ export default function AdminPage() {
             </div>
           </form>
 
-          {/* 7-Day Automatic Website Maintenance Scheduler */}
+          {/* Monthly 1–4 (20 Min Only) Automatic Website Maintenance Scheduler */}
           <form
             onSubmit={handleSaveAutoSchedule}
             className="bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 border border-emerald-200 rounded-2xl p-5 space-y-3"
@@ -845,10 +850,10 @@ export default function AdminPage() {
               <div>
                 <h3 className="font-editorial text-xl font-bold text-emerald-950 inline-flex items-center gap-2">
                   <RefreshCw className={`w-5 h-5 text-emerald-600 ${runningMaint ? 'animate-spin' : ''}`} />
-                  Auto Website Maintenance (Every {autoMaintenance.intervalDays || 7} Days)
+                  Auto Maintenance: Every Month Days {autoMaintenance.windowStartDay}–{autoMaintenance.windowEndDay} ({autoMaintenance.durationMinutes} min only)
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Automatically cleans expired reset codes, lifts finished 24h blocks, expires stale checkout orders, trims logs, and optimizes PostgreSQL.
+                  Runs automatically only between the {autoMaintenance.windowStartDay}st and {autoMaintenance.windowEndDay}th of each month for ~{autoMaintenance.durationMinutes} minutes. Cleans expired reset codes, lifts finished 24h blocks, expires stale checkout orders, trims logs, and optimizes PostgreSQL.
                 </p>
               </div>
               <span
@@ -858,7 +863,9 @@ export default function AdminPage() {
                     : 'bg-slate-200 text-slate-700'
                 }`}
               >
-                {autoMaintenance.enabled ? `Active • Every ${autoMaintenance.intervalDays}d` : 'Paused'}
+                {autoMaintenance.enabled
+                  ? `Active • Monthly ${autoMaintenance.windowStartDay}–${autoMaintenance.windowEndDay} (${autoMaintenance.durationMinutes}m)`
+                  : 'Paused'}
               </span>
             </div>
 
@@ -870,7 +877,7 @@ export default function AdminPage() {
                 </p>
               </div>
               <div>
-                <p className="text-slate-500 font-semibold">Next Automatic Run</p>
+                <p className="text-slate-500 font-semibold">Next Monthly Window</p>
                 <p className="font-bold text-emerald-700 mt-0.5">
                   {autoMaintenance.nextRun ? new Date(autoMaintenance.nextRun).toLocaleString() : '—'}
                 </p>
@@ -893,16 +900,36 @@ export default function AdminPage() {
                   Auto-Run Enabled
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                  Every
+                  Days
                   <input
                     type="number"
                     min="1"
-                    max="90"
-                    value={autoMaintenance.intervalDays}
-                    onChange={(e) => setAutoMaintenance({ ...autoMaintenance, intervalDays: e.target.value })}
-                    className="w-16 px-2 py-1 rounded-lg border border-emerald-200 text-xs font-bold text-slate-800 bg-white"
+                    max="28"
+                    value={autoMaintenance.windowStartDay}
+                    onChange={(e) => setAutoMaintenance({ ...autoMaintenance, windowStartDay: e.target.value })}
+                    className="w-14 px-2 py-1 rounded-lg border border-emerald-200 text-xs font-bold text-slate-800 bg-white"
                   />
-                  days
+                  to
+                  <input
+                    type="number"
+                    min="1"
+                    max="28"
+                    value={autoMaintenance.windowEndDay}
+                    onChange={(e) => setAutoMaintenance({ ...autoMaintenance, windowEndDay: e.target.value })}
+                    className="w-14 px-2 py-1 rounded-lg border border-emerald-200 text-xs font-bold text-slate-800 bg-white"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                  Duration
+                  <input
+                    type="number"
+                    min="5"
+                    max="60"
+                    value={autoMaintenance.durationMinutes}
+                    onChange={(e) => setAutoMaintenance({ ...autoMaintenance, durationMinutes: e.target.value })}
+                    className="w-14 px-2 py-1 rounded-lg border border-emerald-200 text-xs font-bold text-slate-800 bg-white"
+                  />
+                  min
                 </label>
               </div>
               <div className="flex items-center gap-2">

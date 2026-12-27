@@ -1,8 +1,10 @@
 const db = require('../config/db');
 const { logAudit } = require('./auditService');
 
-const DEFAULT_INTERVAL_DAYS = 7;
-const CHECK_INTERVAL_MS = 60 * 60 * 1000; // Check every 1 hour
+const DEFAULT_START_DAY = 1;
+const DEFAULT_END_DAY = 4;
+const DEFAULT_DURATION_MINUTES = 20;
+const CHECK_INTERVAL_MS = 60 * 1000 * 5; // Check every 5 minutes
 let schedulerTimer = null;
 
 async function getSetting(key, fallback = '') {
@@ -23,39 +25,75 @@ async function setSetting(key, value) {
   }
 }
 
+function computeNextMonthlyWindow(nowDate, startDay = DEFAULT_START_DAY, endDay = DEFAULT_END_DAY) {
+  const year = nowDate.getUTCFullYear();
+  const month = nowDate.getUTCMonth();
+  const day = nowDate.getUTCDate();
+
+  // If currently before the end of this month's 1-4 window (02:00 UTC)
+  if (day < startDay) {
+    return new Date(Date.UTC(year, month, startDay, 2, 0, 0));
+  }
+  if (day <= endDay) {
+    const todaySlot = new Date(Date.UTC(year, month, day, 2, 0, 0));
+    if (nowDate.getTime() < todaySlot.getTime() + DEFAULT_DURATION_MINUTES * 60 * 1000) {
+      return todaySlot;
+    }
+    if (day < endDay) {
+      return new Date(Date.UTC(year, month, day + 1, 2, 0, 0));
+    }
+  }
+  // Next month day 1 at 02:00 UTC
+  return new Date(Date.UTC(year, month + 1, startDay, 2, 0, 0));
+}
+
+function isWithinMonthlyWindow(nowDate, startDay = DEFAULT_START_DAY, endDay = DEFAULT_END_DAY, durationMinutes = DEFAULT_DURATION_MINUTES) {
+  const day = nowDate.getUTCDate();
+  if (day < startDay || day > endDay) return false;
+  const startMs = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), day, 2, 0, 0);
+  const endMs = startMs + durationMinutes * 60 * 1000;
+  return nowDate.getTime() >= startMs && nowDate.getTime() <= endMs;
+}
+
 async function getAutoMaintenanceStatus() {
   const enabledRaw = await getSetting('auto_maintenance_enabled', '1');
-  const intervalRaw = await getSetting('auto_maintenance_interval_days', String(DEFAULT_INTERVAL_DAYS));
+  const startDayRaw = await getSetting('auto_maintenance_start_day', String(DEFAULT_START_DAY));
+  const endDayRaw = await getSetting('auto_maintenance_end_day', String(DEFAULT_END_DAY));
+  const durationRaw = await getSetting('auto_maintenance_duration_minutes', String(DEFAULT_DURATION_MINUTES));
   const lastRun = await getSetting('auto_maintenance_last_run', '');
-  const nextRun = await getSetting('auto_maintenance_next_run', '');
   const lastSummary = await getSetting('auto_maintenance_last_summary', 'Not run yet');
-  const intervalDays = Math.max(1, Math.min(90, Number(intervalRaw) || DEFAULT_INTERVAL_DAYS));
 
-  let resolvedNextRun = nextRun;
-  if (!resolvedNextRun) {
-    const baseMs = lastRun ? Date.parse(lastRun) : Date.now();
-    resolvedNextRun = new Date(baseMs + intervalDays * 24 * 60 * 60 * 1000).toISOString();
-    await setSetting('auto_maintenance_next_run', resolvedNextRun);
-  }
+  const windowStartDay = Math.max(1, Math.min(28, Number(startDayRaw) || DEFAULT_START_DAY));
+  const windowEndDay = Math.max(windowStartDay, Math.min(28, Number(endDayRaw) || DEFAULT_END_DAY));
+  const durationMinutes = Math.max(5, Math.min(60, Number(durationRaw) || DEFAULT_DURATION_MINUTES));
+
+  const nowDate = new Date();
+  const nextRunDate = computeNextMonthlyWindow(nowDate, windowStartDay, windowEndDay);
+  const inWindowNow = isWithinMonthlyWindow(nowDate, windowStartDay, windowEndDay, durationMinutes);
 
   return {
     enabled: enabledRaw !== '0',
-    intervalDays,
+    scheduleType: 'monthly_window',
+    windowStartDay,
+    windowEndDay,
+    durationMinutes,
+    scheduleLabel: `Monthly ${windowStartDay}–${windowEndDay} (${durationMinutes} min)`,
+    inWindowNow,
     lastRun: lastRun || null,
-    nextRun: resolvedNextRun,
+    nextRun: nextRunDate.toISOString(),
     lastSummary,
   };
 }
 
-async function updateAutoMaintenanceConfig({ enabled, intervalDays }) {
-  const days = Math.max(1, Math.min(90, Number(intervalDays) || DEFAULT_INTERVAL_DAYS));
-  await setSetting('auto_maintenance_enabled', enabled ? '1' : '0');
-  await setSetting('auto_maintenance_interval_days', String(days));
+async function updateAutoMaintenanceConfig({ enabled, windowStartDay, windowEndDay, durationMinutes }) {
+  const start = Math.max(1, Math.min(28, Number(windowStartDay) || DEFAULT_START_DAY));
+  const end = Math.max(start, Math.min(28, Number(windowEndDay) || DEFAULT_END_DAY));
+  const duration = Math.max(5, Math.min(60, Number(durationMinutes) || DEFAULT_DURATION_MINUTES));
 
-  const lastRun = await getSetting('auto_maintenance_last_run', '');
-  const baseMs = lastRun ? Date.parse(lastRun) : Date.now();
-  const nextRun = new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString();
-  await setSetting('auto_maintenance_next_run', nextRun);
+  await setSetting('auto_maintenance_enabled', enabled ? '1' : '0');
+  await setSetting('auto_maintenance_start_day', String(start));
+  await setSetting('auto_maintenance_end_day', String(end));
+  await setSetting('auto_maintenance_duration_minutes', String(duration));
 
   return getAutoMaintenanceStatus();
 }
@@ -63,7 +101,6 @@ async function updateAutoMaintenanceConfig({ enabled, intervalDays }) {
 async function runAutoMaintenanceNow({ actorEmail = 'auto-scheduler', actorRole = 'system', ipAddress = '' } = {}) {
   const nowMs = Date.now();
   const statusBefore = await getAutoMaintenanceStatus();
-  const staleCutoffMs = nowMs - 7 * 24 * 60 * 60 * 1000;
 
   // 1. Clean expired or already-used password reset codes
   const resetsCleaned = await db.execute(
@@ -126,11 +163,9 @@ async function runAutoMaintenanceNow({ actorEmail = 'auto-scheduler', actorRole 
   }
 
   const nowIso = new Date(nowMs).toISOString();
-  const nextIso = new Date(nowMs + statusBefore.intervalDays * 24 * 60 * 60 * 1000).toISOString();
-  const summary = `Cleaned ${resetsCleaned.affectedRows} reset codes, lifted ${blocksLifted.affectedRows} expired blocks, updated ${staleOrders.affectedRows} stale orders, trimmed ${auditTrimmed} logs (${new Date(staleCutoffMs).toISOString().slice(0, 10)} cutoff).`;
+  const summary = `[${statusBefore.scheduleLabel}] Cleaned ${resetsCleaned.affectedRows} reset codes, lifted ${blocksLifted.affectedRows} expired blocks, expired ${staleOrders.affectedRows} stale orders, trimmed ${auditTrimmed} logs.`;
 
   await setSetting('auto_maintenance_last_run', nowIso);
-  await setSetting('auto_maintenance_next_run', nextIso);
   await setSetting('auto_maintenance_last_summary', summary);
 
   await logAudit({
@@ -148,12 +183,14 @@ async function runAutoMaintenanceNow({ actorEmail = 'auto-scheduler', actorRole 
 async function checkAndRunDueMaintenance() {
   try {
     const status = await getAutoMaintenanceStatus();
-    if (!status.enabled) return null;
-    const nextMs = status.nextRun ? Date.parse(status.nextRun) : 0;
-    if (!status.lastRun || (nextMs && Date.now() >= nextMs)) {
-      return await runAutoMaintenanceNow({ actorEmail: 'auto-scheduler-7d', actorRole: 'system' });
+    if (!status.enabled || !status.inWindowNow) return null;
+
+    // Run at most once per month-day window inside the 20-minute slot
+    const todayKey = new Date().toISOString().slice(0, 10);
+    if (status.lastRun && status.lastRun.slice(0, 10) === todayKey) {
+      return null;
     }
-    return null;
+    return await runAutoMaintenanceNow({ actorEmail: 'auto-scheduler-monthly', actorRole: 'system' });
   } catch (err) {
     console.error('Auto-maintenance check warning:', err.message);
     return null;
@@ -162,7 +199,6 @@ async function checkAndRunDueMaintenance() {
 
 function startAutoMaintenanceScheduler() {
   if (schedulerTimer) return;
-  // Run initial check shortly after boot (non-blocking)
   const bootTimer = setTimeout(() => {
     checkAndRunDueMaintenance().catch(() => {});
   }, 5000);

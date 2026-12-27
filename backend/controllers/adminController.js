@@ -484,21 +484,28 @@ async function runMaintenanceCycle(req, res) {
 
 async function updateAutoMaintenanceSchedule(req, res) {
   try {
-    const { enabled = true, intervalDays = 7 } = req.body || {};
+    const {
+      enabled = true,
+      windowStartDay = 1,
+      windowEndDay = 4,
+      durationMinutes = 20,
+    } = req.body || {};
     const autoMaintenance = await updateAutoMaintenanceConfig({
       enabled: Boolean(enabled),
-      intervalDays: Number(intervalDays) || 7,
+      windowStartDay: Number(windowStartDay) || 1,
+      windowEndDay: Number(windowEndDay) || 4,
+      durationMinutes: Number(durationMinutes) || 20,
     });
     await logAudit({
       actorEmail: req.user.email,
       actorRole: req.user.role,
       action: 'AUTO_MAINTENANCE_UPDATED',
-      details: `${autoMaintenance.enabled ? 'Enabled' : 'Paused'} (every ${autoMaintenance.intervalDays} days)`,
+      details: `${autoMaintenance.enabled ? 'Enabled' : 'Paused'} (${autoMaintenance.scheduleLabel})`,
       ipAddress: req.ip,
     });
     return res.json({
       message: autoMaintenance.enabled
-        ? `Auto-maintenance scheduled every ${autoMaintenance.intervalDays} days.`
+        ? `Auto-maintenance scheduled for ${autoMaintenance.scheduleLabel}.`
         : 'Auto-maintenance paused.',
       autoMaintenance,
     });

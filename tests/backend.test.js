@@ -1001,7 +1001,7 @@ test('Rewards, penalties, >7 warnings 24h auto-block, unblock, and account maint
     body: JSON.stringify({ enabled: false, message: '' }),
   });
 
-  // 7-day auto-maintenance cycle runs, persists lastRun/nextRun, and appears in /api/health
+  // Monthly 1-4 (20 min) auto-maintenance cycle runs, persists lastRun/nextRun, and appears in /api/health
   const runMaintRes = await fetch(`${baseUrl}/api/admin/maintenance/run-now`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
@@ -1010,11 +1010,15 @@ test('Rewards, penalties, >7 warnings 24h auto-block, unblock, and account maint
   assert.equal(runMaintRes.status, 200);
   const runMaintJson = await runMaintRes.json();
   assert.equal(runMaintJson.autoMaintenance.enabled, true);
-  assert.equal(runMaintJson.autoMaintenance.intervalDays, 7);
+  assert.equal(runMaintJson.autoMaintenance.windowStartDay, 1);
+  assert.equal(runMaintJson.autoMaintenance.windowEndDay, 4);
+  assert.equal(runMaintJson.autoMaintenance.durationMinutes, 20);
   assert.ok(runMaintJson.autoMaintenance.lastRun);
   assert.ok(runMaintJson.autoMaintenance.nextRun);
 
   const healthAfter = await (await fetch(`${baseUrl}/api/health`)).json();
-  assert.equal(healthAfter.autoMaintenance.intervalDays, 7);
+  assert.equal(healthAfter.autoMaintenance.windowStartDay, 1);
+  assert.equal(healthAfter.autoMaintenance.windowEndDay, 4);
+  assert.equal(healthAfter.autoMaintenance.durationMinutes, 20);
   assert.ok(healthAfter.autoMaintenance.lastRun);
 });

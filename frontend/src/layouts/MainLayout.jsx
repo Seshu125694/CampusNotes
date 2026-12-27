@@ -350,7 +350,7 @@ export default function MainLayout({ children }) {
             {apiHealth.autoMaintenance?.enabled && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 font-semibold">
                 <span className="w-2 h-2 rounded-full bg-sky-500" />
-                Auto-Maint: Every {apiHealth.autoMaintenance.intervalDays || 7}d
+                Maint: {apiHealth.autoMaintenance.scheduleLabel || 'Monthly 1–4 (20 min)'}
               </span>
             )}
           </div>
