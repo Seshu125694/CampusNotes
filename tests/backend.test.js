@@ -611,3 +611,85 @@ test('Plans catalog and student subscription switching persist cleanly', async (
   const reset = await resetRes.json();
   assert.equal(reset.subscription.planCode, 'free');
 });
+
+test('PostgreSQL placeholder converter and Join Now + Forgot/Reset Password flow work', async () => {
+  const converted = db.toPostgresParams(
+    "SELECT * FROM students WHERE email = ? AND bio != 'what?' AND is_active = ?"
+  );
+  assert.equal(
+    converted,
+    "SELECT * FROM students WHERE email = $1 AND bio != 'what?' AND is_active = $2"
+  );
+
+  const uniqueTag = `${Date.now()}`;
+  const email = `student-${uniqueTag}@campusnotes.edu`;
+  const rollNumber = `cse-test-${uniqueTag.slice(-6)}`;
+  const initialPassword = 'StrongPassword1';
+  const updatedPassword = 'UpdatedPassword2';
+
+  const registerRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Postgres Test Student',
+      email: `  ${email.toUpperCase()}  `,
+      password: initialPassword,
+      rollNumber: rollNumber.toLowerCase(),
+      departmentId: 1,
+      semesterId: 4,
+    }),
+  });
+  assert.equal(registerRes.status, 201);
+  const registered = await registerRes.json();
+  assert.equal(registered.user.email, email);
+  assert.equal(registered.user.rollNumber, rollNumber.toUpperCase());
+
+  // Duplicate roll number (different case) must be rejected
+  const dupRollRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Dup Roll',
+      email: `other-${uniqueTag}@campusnotes.edu`,
+      password: initialPassword,
+      rollNumber: rollNumber.toLowerCase(),
+    }),
+  });
+  assert.equal(dupRollRes.status, 409);
+
+  // Forgot & Reset password flow
+  const forgotRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  assert.equal(forgotRes.status, 200);
+  const forgotData = await forgotRes.json();
+  assert.match(String(forgotData.resetCode), /^\d{6}$/);
+
+  const resetPwRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email,
+      code: forgotData.resetCode,
+      newPassword: updatedPassword,
+    }),
+  });
+  assert.equal(resetPwRes.status, 200);
+
+  // Old password should fail, new password should succeed
+  const oldLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: initialPassword, role: 'student' }),
+  });
+  assert.equal(oldLogin.status, 401);
+
+  const newLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: updatedPassword, role: 'student' }),
+  });
+  assert.equal(newLogin.status, 200);
+});

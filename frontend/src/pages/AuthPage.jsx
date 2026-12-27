@@ -15,9 +15,12 @@ import {
   Smartphone,
   Eye,
   EyeOff,
+  Database,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { api } from '../services/api';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 
 const SIGN_IN_HIGHLIGHTS = [
@@ -93,6 +96,64 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [dbInfo, setDbInfo] = useState(null);
+
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetStep, setResetStep] = useState('request');
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [generatedCode, setGeneratedCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .get('/health')
+      .then((res) => setDbInfo(res.databaseInfo || { client: res.database, label: String(res.database || '').toUpperCase() }))
+      .catch(() => setDbInfo(null));
+  }, []);
+
+  const handleRequestReset = async (e) => {
+    e.preventDefault();
+    setResetError('');
+    setResetBusy(true);
+    try {
+      const res = await api.post('/auth/forgot-password', { email: resetEmail.trim() });
+      setGeneratedCode(res.resetCode || '');
+      setResetCode(res.resetCode || '');
+      setResetStep('confirm');
+      showToast('6-digit reset code generated.');
+    } catch (err) {
+      setResetError(err.message || 'Could not generate reset code');
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const handleConfirmReset = async (e) => {
+    e.preventDefault();
+    setResetError('');
+    setResetBusy(true);
+    try {
+      await api.post('/auth/reset-password', {
+        email: resetEmail.trim(),
+        code: resetCode.trim(),
+        newPassword,
+      });
+      showToast('Password updated! Sign in with your new password.');
+      setForm((prev) => ({ ...prev, email: resetEmail.trim(), password: '' }));
+      setResetOpen(false);
+      setResetStep('request');
+      setGeneratedCode('');
+      setResetCode('');
+      setNewPassword('');
+    } catch (err) {
+      setResetError(err.message || 'Password reset failed');
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   const isRegister = mode === 'register';
   const highlights = isRegister ? JOIN_NOW_HIGHLIGHTS : SIGN_IN_HIGHLIGHTS;
@@ -389,7 +450,25 @@ export default function AuthPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-semibold text-slate-600">Password</label>
+                {!isRegister && role === 'student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetEmail(form.email);
+                      setResetError('');
+                      setResetStep('request');
+                      setGeneratedCode('');
+                      setResetOpen(true);
+                    }}
+                    className="text-[11px] font-bold text-indigo-600 hover:underline inline-flex items-center gap-1"
+                  >
+                    <KeyRound className="w-3 h-3" />
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -450,6 +529,7 @@ export default function AuthPage() {
                 >
                   <p className="text-xs font-bold text-indigo-800">Demo Student</p>
                   <p className="text-[11px] text-slate-500 font-code">aarav@campusnotes.edu</p>
+                  <p className="text-[10px] text-indigo-600 font-code mt-0.5">Pass: Student@123</p>
                 </button>
                 <button
                   type="button"
@@ -458,6 +538,7 @@ export default function AuthPage() {
                 >
                   <p className="text-xs font-bold text-teal-800">Demo Admin</p>
                   <p className="text-[11px] text-slate-500 font-code">admin@campusnotes.edu</p>
+                  <p className="text-[10px] text-teal-700 font-code mt-0.5">Pass: Admin@123</p>
                 </button>
               </div>
             </div>
@@ -473,8 +554,108 @@ export default function AuthPage() {
               </button>
             </p>
           )}
+
+          {dbInfo && (
+            <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500">
+              <Database className={`w-3.5 h-3.5 ${dbInfo.persistent ? 'text-emerald-600' : 'text-amber-500'}`} />
+              <span>Database: {dbInfo.label}</span>
+            </div>
+          )}
         </div>
       </div>
+
+      {resetOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-indigo-100 shadow-2xl w-full max-w-md p-6 animate-fade-up">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-editorial text-xl font-bold text-indigo-950 inline-flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-indigo-600" />
+                Reset Student Password
+              </h2>
+              <button
+                type="button"
+                onClick={() => setResetOpen(false)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800"
+              >
+                Close
+              </button>
+            </div>
+
+            {resetStep === 'request' ? (
+              <form onSubmit={handleRequestReset} className="space-y-4">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Enter your registered student email to generate a 6-digit password reset code.
+                </p>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Registered Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="student@campusnotes.edu"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                {resetError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                    {resetError}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={resetBusy}
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {resetBusy ? 'Generating…' : 'Get Reset Code'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmReset} className="space-y-4">
+                {generatedCode && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                    Reset code (valid 15 min): <strong className="font-code text-sm">{generatedCode}</strong>
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">6-Digit Reset Code</label>
+                  <input
+                    type="text"
+                    required
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-code tracking-widest"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">New Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New strong password"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                  />
+                  <PasswordStrengthMeter password={newPassword} />
+                </div>
+                {resetError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                    {resetError}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={resetBusy}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {resetBusy ? 'Updating…' : 'Update Password'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

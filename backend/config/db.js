@@ -2,13 +2,62 @@ const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 const mysql = require('mysql2/promise');
+const { Pool: PgPool } = require('pg');
 const env = require('./env');
 
 let sqliteDb = null;
 let mysqlPool = null;
+let pgPool = null;
 
 function getClientType() {
-  return env.dbClient === 'mysql' ? 'mysql' : 'sqlite';
+  if (env.dbClient === 'postgres' || env.dbClient === 'postgresql' || env.dbClient === 'pg') {
+    return 'postgres';
+  }
+  if (env.dbClient === 'mysql') {
+    return 'mysql';
+  }
+  return 'sqlite';
+}
+
+function getDatabaseInfo() {
+  const client = getClientType();
+  return {
+    client,
+    persistent: client === 'postgres' || client === 'mysql',
+    label:
+      client === 'postgres'
+        ? 'PostgreSQL (Persistent)'
+        : client === 'mysql'
+        ? 'MySQL (Persistent)'
+        : 'SQLite (Local)',
+  };
+}
+
+// Convert `?` placeholders to PostgreSQL `$1, $2, ...` safely (ignoring single-quoted literals)
+function toPostgresParams(sql) {
+  let index = 0;
+  let inSingle = false;
+  let out = '';
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i];
+    if (ch === "'") {
+      if (inSingle && sql[i + 1] === "'") {
+        out += "''";
+        i += 1;
+        continue;
+      }
+      inSingle = !inSingle;
+      out += ch;
+      continue;
+    }
+    if (ch === '?' && !inSingle) {
+      index += 1;
+      out += `$${index}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
 async function createMysqlSchema(pool) {
@@ -25,8 +74,40 @@ async function createMysqlSchema(pool) {
   }
 }
 
+async function createPostgresSchema(pool) {
+  const schemaPath = path.resolve(__dirname, '..', '..', 'database', 'schema.postgres.sql');
+  if (!fs.existsSync(schemaPath)) return;
+  const raw = fs.readFileSync(schemaPath, 'utf8');
+  await pool.query(raw);
+}
+
 async function initDatabase() {
-  if (getClientType() === 'mysql') {
+  const client = getClientType();
+
+  if (client === 'postgres') {
+    if (!pgPool) {
+      const config = env.databaseUrl
+        ? {
+            connectionString: env.databaseUrl,
+            ssl: env.dbSsl ? { rejectUnauthorized: false } : undefined,
+            max: 10,
+          }
+        : {
+            host: env.dbHost,
+            port: env.dbPort,
+            user: env.dbUser,
+            password: env.dbPassword,
+            database: env.dbName,
+            ssl: env.dbSsl ? { rejectUnauthorized: false } : undefined,
+            max: 10,
+          };
+      pgPool = new PgPool(config);
+      await createPostgresSchema(pgPool);
+    }
+    return;
+  }
+
+  if (client === 'mysql') {
     if (!mysqlPool) {
       mysqlPool = mysql.createPool({
         host: env.dbHost,
@@ -311,6 +392,15 @@ function createSqliteSchema(db) {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (user_id, user_role)
     );
+
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,
+      token_hash TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   const noteCols = db.prepare('PRAGMA table_info(notes)').all();
@@ -321,7 +411,12 @@ function createSqliteSchema(db) {
 
 async function query(sql, params = []) {
   await initDatabase();
-  if (getClientType() === 'mysql') {
+  const client = getClientType();
+  if (client === 'postgres') {
+    const res = await pgPool.query(toPostgresParams(sql), params);
+    return res.rows;
+  }
+  if (client === 'mysql') {
     const [rows] = await mysqlPool.execute(sql, params);
     return rows;
   }
@@ -336,7 +431,20 @@ async function queryOne(sql, params = []) {
 
 async function execute(sql, params = []) {
   await initDatabase();
-  if (getClientType() === 'mysql') {
+  const client = getClientType();
+  if (client === 'postgres') {
+    let pgSql = toPostgresParams(sql).trim();
+    const isInsert = /^INSERT\s+INTO\s+/i.test(pgSql);
+    if (isInsert && !/\bRETURNING\b/i.test(pgSql)) {
+      pgSql = pgSql.replace(/;?\s*$/, ' RETURNING id');
+    }
+    const res = await pgPool.query(pgSql, params);
+    return {
+      insertId: isInsert ? Number(res.rows?.[0]?.id || 0) : 0,
+      affectedRows: Number(res.rowCount || 0),
+    };
+  }
+  if (client === 'mysql') {
     const [result] = await mysqlPool.execute(sql, params);
     return {
       insertId: Number(result.insertId || 0),
@@ -360,6 +468,10 @@ async function closeDatabase() {
     await mysqlPool.end();
     mysqlPool = null;
   }
+  if (pgPool) {
+    await pgPool.end();
+    pgPool = null;
+  }
 }
 
 module.exports = {
@@ -369,4 +481,6 @@ module.exports = {
   execute,
   closeDatabase,
   getClientType,
+  getDatabaseInfo,
+  toPostgresParams,
 };

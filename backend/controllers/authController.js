@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
 const { signToken, revokeToken } = require('../middleware/auth');
@@ -79,9 +80,9 @@ async function register(req, res) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
 
-    const cleanRoll = rollNumber ? sanitizeText(rollNumber, 40) : null;
+    const cleanRoll = rollNumber ? sanitizeText(rollNumber, 40).toUpperCase() : null;
     if (cleanRoll) {
-      const existingRoll = await db.queryOne('SELECT id FROM students WHERE roll_number = ?', [cleanRoll]);
+      const existingRoll = await db.queryOne('SELECT id FROM students WHERE UPPER(roll_number) = ?', [cleanRoll]);
       if (existingRoll) {
         return res.status(409).json({ error: 'Roll number is already registered' });
       }
@@ -115,6 +116,19 @@ async function register(req, res) {
       [result.insertId]
     );
 
+    // Ensure every new account starts with an active Free Starter subscription row
+    const existingSub = await db.queryOne(
+      'SELECT id FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+      [student.id, 'student']
+    );
+    if (!existingSub) {
+      await db.execute(
+        `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
+         VALUES (?, 'student', 'free', 'monthly', 'active', 0)`,
+        [student.id]
+      );
+    }
+
     const token = signToken({ id: student.id, email: student.email, role: 'student' });
 
     await logAudit({
@@ -132,6 +146,9 @@ async function register(req, res) {
       user: sanitizeStudent(student),
     });
   } catch (err) {
+    if (err?.code === '23505' || err?.code === 'ER_DUP_ENTRY' || /UNIQUE constraint/i.test(err?.message || '')) {
+      return res.status(409).json({ error: 'An account with this email or roll number already exists' });
+    }
     return res.status(500).json({ error: err.message || 'Registration failed' });
   }
 }
@@ -781,10 +798,111 @@ async function updateSubscription(req, res) {
   }
 }
 
+async function forgotPassword(req, res) {
+  try {
+    const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid college email address' });
+    }
+
+    const student = await db.queryOne('SELECT id, email FROM students WHERE email = ?', [normalizedEmail]);
+    if (!student) {
+      return res.status(404).json({
+        error: 'No student account found with that email. Use Join Now to create a free account.',
+      });
+    }
+
+    const resetToken = String(crypto.randomInt(100000, 999999));
+    const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+    const expiresAt = Date.now() + 15 * 60 * 1000; // 15 minutes
+
+    await db.execute(
+      'INSERT INTO password_resets (email, token_hash, expires_at, used) VALUES (?, ?, ?, 0)',
+      [normalizedEmail, tokenHash, expiresAt]
+    );
+
+    await logAudit({
+      actorEmail: normalizedEmail,
+      actorRole: 'student',
+      action: 'PASSWORD_RESET_REQUESTED',
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      message: 'A 6-digit password reset code has been generated (valid for 15 minutes).',
+      resetCode: resetToken,
+      expiresInMinutes: 15,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not start password reset' });
+  }
+}
+
+async function resetPassword(req, res) {
+  try {
+    const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!normalizedEmail || !code || !newPassword) {
+      return res.status(400).json({ error: 'Email, reset code, and new password are required' });
+    }
+
+    const pwError = validatePasswordStrength(newPassword);
+    if (pwError) {
+      return res.status(400).json({ error: pwError });
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(code).digest('hex');
+    const resetRow = await db.queryOne(
+      `SELECT id, expires_at, used
+       FROM password_resets
+       WHERE email = ? AND token_hash = ?
+       ORDER BY id DESC
+       LIMIT 1`,
+      [normalizedEmail, tokenHash]
+    );
+
+    if (!resetRow || resetRow.used) {
+      return res.status(400).json({ error: 'Invalid or already used reset code' });
+    }
+    if (Number(resetRow.expires_at) < Date.now()) {
+      return res.status(400).json({ error: 'Reset code has expired. Please request a new one.' });
+    }
+
+    const student = await db.queryOne('SELECT id FROM students WHERE email = ?', [normalizedEmail]);
+    if (!student) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await db.execute('UPDATE students SET password_hash = ? WHERE id = ?', [newHash, student.id]);
+    await db.execute('UPDATE password_resets SET used = 1 WHERE id = ?', [resetRow.id]);
+    clearFailedLogin(normalizedEmail);
+
+    await logAudit({
+      actorEmail: normalizedEmail,
+      actorRole: 'student',
+      action: 'PASSWORD_RESET_COMPLETED',
+      targetType: 'student',
+      targetId: student.id,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      message: 'Password reset successfully! You can now sign in with your new password.',
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Password reset failed' });
+  }
+}
+
 module.exports = {
   register,
   login,
   logout,
+  forgotPassword,
+  resetPassword,
   changePassword,
   getProfile,
   updateProfile,

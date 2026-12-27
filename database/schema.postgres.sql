@@ -1,0 +1,239 @@
+-- CampusNotes PostgreSQL Database Schema (Advanced Persistent Storage)
+-- Compatible with PostgreSQL 14+ / Render Postgres / Supabase / Neon / AWS RDS
+
+CREATE TABLE IF NOT EXISTS departments (
+  id SERIAL PRIMARY KEY,
+  code VARCHAR(20) NOT NULL UNIQUE,
+  name VARCHAR(120) NOT NULL,
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS semesters (
+  id SERIAL PRIMARY KEY,
+  number INTEGER NOT NULL UNIQUE,
+  label VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subjects (
+  id SERIAL PRIMARY KEY,
+  department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  semester_id INTEGER NOT NULL REFERENCES semesters(id) ON DELETE CASCADE,
+  code VARCHAR(20) NOT NULL UNIQUE,
+  name VARCHAR(150) NOT NULL,
+  credits INTEGER DEFAULT 4
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+  id SERIAL PRIMARY KEY,
+  slug VARCHAR(50) NOT NULL UNIQUE,
+  name VARCHAR(80) NOT NULL,
+  description VARCHAR(255)
+);
+
+CREATE TABLE IF NOT EXISTS students (
+  id SERIAL PRIMARY KEY,
+  full_name VARCHAR(120) NOT NULL,
+  email VARCHAR(160) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  roll_number VARCHAR(40) UNIQUE,
+  department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+  semester_id INTEGER REFERENCES semesters(id) ON DELETE SET NULL,
+  bio TEXT,
+  avatar_color VARCHAR(20) DEFAULT '#2563EB',
+  is_active INTEGER DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS admins (
+  id SERIAL PRIMARY KEY,
+  full_name VARCHAR(120) NOT NULL,
+  email VARCHAR(160) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(30) DEFAULT 'moderator',
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notes (
+  id SERIAL PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  description TEXT,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  semester_id INTEGER NOT NULL REFERENCES semesters(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  unit_number INTEGER DEFAULT 1,
+  file_name VARCHAR(255) NOT NULL,
+  original_name VARCHAR(255) NOT NULL,
+  file_type VARCHAR(10) NOT NULL,
+  file_size_bytes BIGINT NOT NULL,
+  storage_provider VARCHAR(20) DEFAULT 'local',
+  storage_key VARCHAR(500) NOT NULL,
+  file_hash VARCHAR(64),
+  status VARCHAR(20) DEFAULT 'pending',
+  rejection_reason VARCHAR(255),
+  download_count INTEGER DEFAULT 0,
+  tags VARCHAR(255),
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS downloads (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+  downloaded_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  ip_address VARCHAR(45)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (note_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS bookmarks (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (note_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  title VARCHAR(160) NOT NULL,
+  message TEXT NOT NULL,
+  type VARCHAR(30) DEFAULT 'system',
+  is_read INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS reports (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  reason VARCHAR(120) NOT NULL,
+  details TEXT,
+  status VARCHAR(20) DEFAULT 'open',
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS note_discussions (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  parent_id INTEGER REFERENCES note_discussions(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  upvotes INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS discussion_upvotes (
+  id SERIAL PRIMARY KEY,
+  discussion_id INTEGER NOT NULL REFERENCES note_discussions(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  UNIQUE (discussion_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id SERIAL PRIMARY KEY,
+  actor_email VARCHAR(160),
+  actor_role VARCHAR(40),
+  action VARCHAR(80) NOT NULL,
+  target_type VARCHAR(40),
+  target_id INTEGER,
+  details TEXT,
+  ip_address VARCHAR(45),
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS note_requests (
+  id SERIAL PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  details TEXT,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
+  status VARCHAR(20) DEFAULT 'open',
+  fulfilled_note_id INTEGER REFERENCES notes(id) ON DELETE SET NULL,
+  upvotes INTEGER DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS request_upvotes (
+  id SERIAL PRIMARY KEY,
+  request_id INTEGER NOT NULL REFERENCES note_requests(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  UNIQUE (request_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS study_collections (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  name VARCHAR(100) NOT NULL,
+  color VARCHAR(30) DEFAULT 'indigo',
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS collection_notes (
+  id SERIAL PRIMARY KEY,
+  collection_id INTEGER NOT NULL REFERENCES study_collections(id) ON DELETE CASCADE,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  added_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (collection_id, note_id)
+);
+
+CREATE TABLE IF NOT EXISTS exam_schedules (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  subject_code VARCHAR(30),
+  title VARCHAR(160) NOT NULL,
+  exam_date VARCHAR(20) NOT NULL,
+  is_completed INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS security_passes (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  user_role VARCHAR(40) NOT NULL,
+  pin_hash VARCHAR(255) NOT NULL,
+  biometric_enabled INTEGER DEFAULT 0,
+  platform_label VARCHAR(80),
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (user_id, user_role)
+);
+
+CREATE TABLE IF NOT EXISTS user_subscriptions (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  user_role VARCHAR(40) NOT NULL,
+  plan_code VARCHAR(30) NOT NULL DEFAULT 'free',
+  billing_cycle VARCHAR(20) NOT NULL DEFAULT 'monthly',
+  status VARCHAR(20) NOT NULL DEFAULT 'active',
+  price_inr INTEGER NOT NULL DEFAULT 0,
+  started_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (user_id, user_role)
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id SERIAL PRIMARY KEY,
+  email VARCHAR(160) NOT NULL,
+  token_hash VARCHAR(255) NOT NULL,
+  expires_at BIGINT NOT NULL,
+  used INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_students_email ON students(email);
+CREATE INDEX IF NOT EXISTS idx_notes_status ON notes(status);
+CREATE INDEX IF NOT EXISTS idx_notes_subject ON notes(subject_id);
+CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(email);

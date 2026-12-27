@@ -37,10 +37,12 @@ app.use('/api', apiLimiter);
 app.get('/api/health', async (_req, res) => {
   try {
     await db.initDatabase();
+    const dbInfo = db.getDatabaseInfo();
     res.json({
       status: 'ok',
       service: 'campusnotes-api',
-      database: db.getClientType(),
+      database: dbInfo.client,
+      databaseInfo: dbInfo,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
