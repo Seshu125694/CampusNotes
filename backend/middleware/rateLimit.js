@@ -43,7 +43,7 @@ function createRateLimiter({ windowMs, max, message, keyGenerator }) {
 
 const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 25,
+  max: 60,
   message: 'Too many authentication attempts. Please wait a few minutes before retrying.',
 });
 

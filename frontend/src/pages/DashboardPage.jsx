@@ -17,6 +17,9 @@ import {
   Fingerprint,
   ShieldCheck,
   Crown,
+  Award,
+  AlertTriangle,
+  Wrench,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -51,6 +54,8 @@ export default function DashboardPage() {
 
   const [exams, setExams] = useState([]);
   const [newExam, setNewExam] = useState({ subjectCode: '', title: '', examDate: '' });
+  const [standing, setStanding] = useState(null);
+  const [maintenance, setMaintenance] = useState({ enabled: false, message: '' });
   const [loading, setLoading] = useState(true);
 
   const [profileForm, setProfileForm] = useState({
@@ -79,18 +84,22 @@ export default function DashboardPage() {
     if (!isStudent) return;
     setLoading(true);
     try {
-      const [uploadsRes, bookmarksRes, historyRes, colRes, examRes] = await Promise.all([
+      const [uploadsRes, bookmarksRes, historyRes, colRes, examRes, standingRes, healthRes] = await Promise.all([
         api.get('/notes?mine=true'),
         api.get('/notes/bookmarks'),
         api.get('/notes/downloads/history'),
         api.get('/notes/collections'),
         api.get('/auth/exams'),
+        api.get('/auth/standing'),
+        api.get('/health'),
       ]);
       setMyNotes(uploadsRes.notes || []);
       setBookmarks(bookmarksRes.notes || []);
       setHistory(historyRes.history || []);
       setCollections(colRes.collections || []);
       setExams(examRes.exams || []);
+      setStanding(standingRes?.standing || null);
+      if (healthRes?.maintenance) setMaintenance(healthRes.maintenance);
     } finally {
       setLoading(false);
     }
@@ -226,6 +235,30 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {maintenance?.enabled && (
+        <div className="mb-6 bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 flex items-start gap-3 shadow-sm animate-fade-up">
+          <Wrench className="w-5 h-5 text-indigo-700 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-extrabold text-indigo-950">Account Maintenance Notice</p>
+            <p className="text-xs text-indigo-800 mt-0.5">{maintenance.message}</p>
+          </div>
+        </div>
+      )}
+
+      {standing?.isBlocked && (
+        <div className="mb-6 bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 flex items-start gap-3 shadow-sm animate-fade-up">
+          <AlertTriangle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-extrabold text-rose-900">
+              Account Blocked for 24 Hours ({standing.warningsCount} Warnings — Limit is 7)
+            </p>
+            <p className="text-xs text-rose-800 mt-0.5">
+              Remaining time: {standing.remainingText}. Last reason: {standing.lastReason || 'Policy violation'}.
+            </p>
+          </div>
+        </div>
+      )}
+
       {subscription?.onHold && (
         <div className="mb-6 bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-fade-up">
           <div>
@@ -318,6 +351,7 @@ export default function DashboardPage() {
           { id: 'exams', label: `Exam Countdown (${exams.filter((x) => !x.isCompleted).length})`, icon: CalendarClock },
           { id: 'bookmarks', label: 'Bookmarked Notes', icon: Bookmark },
           { id: 'history', label: 'Download History', icon: History },
+          { id: 'standing', label: `Rewards & Warnings (${standing?.warningsCount ?? 0}/7)`, icon: Award },
           { id: 'profile', label: 'Profile & Security', icon: UserCog },
         ].map((item) => {
           const Icon = item.icon;
@@ -669,6 +703,89 @@ export default function DashboardPage() {
             </table>
             </div>
           )}
+        </div>
+      ) : tab === 'standing' ? (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-5 shadow-md">
+              <p className="text-[11px] font-bold uppercase text-emerald-100">Reward Points</p>
+              <p className="text-3xl font-extrabold mt-1">+{standing?.rewardPoints ?? 0}</p>
+              <p className="text-[11px] text-emerald-100 mt-1">Tier: {standing?.tier || 'Starter'}</p>
+            </div>
+            <div className="bg-gradient-to-br from-rose-500 to-pink-600 text-white rounded-2xl p-5 shadow-md">
+              <p className="text-[11px] font-bold uppercase text-rose-100">Penalty Points</p>
+              <p className="text-3xl font-extrabold mt-1">-{standing?.penaltyPoints ?? 0}</p>
+              <p className="text-[11px] text-rose-100 mt-1">Net Score: {standing?.netScore ?? 0}</p>
+            </div>
+            <div className="bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-2xl p-5 shadow-md">
+              <p className="text-[11px] font-bold uppercase text-amber-100">Warnings</p>
+              <p className="text-3xl font-extrabold mt-1">{standing?.warningsCount ?? 0} / 7</p>
+              <p className="text-[11px] text-amber-100 mt-1">&gt;7 warnings = 24h auto-block</p>
+            </div>
+            <div className="bg-white border border-indigo-100 rounded-2xl p-5 shadow-sm">
+              <p className="text-[11px] font-bold uppercase text-indigo-600">Account Status</p>
+              <p className={`text-xl font-extrabold mt-1.5 ${standing?.isBlocked ? 'text-rose-700' : 'text-emerald-700'}`}>
+                {standing?.isBlocked ? 'Blocked (24h)' : 'Good Standing'}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-1">
+                {standing?.isBlocked
+                  ? `Unlocks in ${standing.remainingText}`
+                  : `${standing?.warningsRemainingBeforeBlock ?? 8} left before 24h block`}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white border border-indigo-100 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-indigo-50 bg-indigo-50/50 text-xs font-bold uppercase text-indigo-800">
+              Rewards, Penalties &amp; Warnings Ledger
+            </div>
+            {!standing?.events?.length ? (
+              <p className="p-8 text-center text-sm text-slate-500">
+                Clean record! No penalties or warnings recorded on your account.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-100 text-[11px] uppercase text-slate-500">
+                    <tr>
+                      <th className="px-5 py-3">Type</th>
+                      <th className="px-5 py-3">Points</th>
+                      <th className="px-5 py-3">Reason</th>
+                      <th className="px-5 py-3">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {standing.events.map((ev) => (
+                      <tr key={ev.id}>
+                        <td className="px-5 py-3 font-bold uppercase text-[11px]">
+                          <span
+                            className={`px-2 py-0.5 rounded-full ${
+                              ev.event_type === 'reward'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : ev.event_type === 'unblock'
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : ev.event_type === 'warning'
+                                ? 'bg-amber-50 text-amber-800'
+                                : 'bg-rose-50 text-rose-700'
+                            }`}
+                          >
+                            {ev.event_type}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3 font-code font-bold">
+                          {ev.points_delta > 0 ? `+${ev.points_delta}` : ev.points_delta === 0 ? '—' : ev.points_delta}
+                        </td>
+                        <td className="px-5 py-3 text-slate-700">{ev.reason}</td>
+                        <td className="px-5 py-3 text-xs text-slate-500">
+                          {new Date(ev.created_at).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

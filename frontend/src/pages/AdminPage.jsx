@@ -12,6 +12,9 @@ import {
   Plus,
   ShieldAlert,
   Download,
+  Award,
+  AlertTriangle,
+  Wrench,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -26,6 +29,8 @@ export default function AdminPage() {
   const [students, setStudents] = useState([]);
   const [reports, setReports] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [standingList, setStandingList] = useState([]);
+  const [maintenance, setMaintenance] = useState({ enabled: false, message: '' });
   const [loading, setLoading] = useState(true);
 
   const [newDept, setNewDept] = useState({ code: '', name: '', description: '' });
@@ -41,18 +46,21 @@ export default function AdminPage() {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const [analyticsRes, notesRes, studentsRes, reportsRes, auditRes] = await Promise.all([
+      const [analyticsRes, notesRes, studentsRes, reportsRes, auditRes, standingRes] = await Promise.all([
         api.get('/admin/analytics'),
         api.get('/admin/notes'),
         api.get('/admin/students'),
         api.get('/admin/reports'),
         api.get('/admin/audit-logs'),
+        api.get('/admin/standing'),
       ]);
       setAnalytics(analyticsRes);
       setNotes(notesRes.notes || []);
       setStudents(studentsRes.students || []);
       setReports(reportsRes.reports || []);
       setAuditLogs(auditRes.logs || []);
+      setStandingList(standingRes.students || []);
+      if (standingRes.maintenance) setMaintenance(standingRes.maintenance);
     } finally {
       setLoading(false);
     }
@@ -103,6 +111,67 @@ export default function AdminPage() {
     await api.patch(`/admin/reports/${id}`, { status });
     showToast(`Report ${status}.`);
     await loadAdminData();
+  };
+
+  const handleReward = async (studentId) => {
+    const pts = window.prompt('Reward points to add:', '15');
+    if (pts === null) return;
+    const reason = window.prompt('Reason for reward:', 'Helpful verified notes contribution');
+    if (reason === null) return;
+    try {
+      const res = await api.post(`/admin/students/${studentId}/reward`, { points: Number(pts), reason });
+      showToast(res.message || 'Reward granted!');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handlePenalty = async (studentId) => {
+    const pts = window.prompt('Penalty points to deduct:', '10');
+    if (pts === null) return;
+    const reason = window.prompt('Reason for penalty:', 'Duplicate or low-quality upload');
+    if (reason === null) return;
+    try {
+      const res = await api.post(`/admin/students/${studentId}/penalty`, { points: Number(pts), reason });
+      showToast(res.message || 'Penalty applied.', 'info');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleWarning = async (studentId) => {
+    const reason = window.prompt('Warning reason (>7 warnings auto-blocks for 24 hours):', 'Policy violation');
+    if (reason === null) return;
+    try {
+      const res = await api.post(`/admin/students/${studentId}/warning`, { reason });
+      showToast(res.message || 'Warning issued.', res.autoBlocked ? 'error' : 'info');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleUnblock = async (studentId) => {
+    try {
+      const res = await api.post(`/admin/students/${studentId}/unblock`, { resetWarnings: true });
+      showToast(res.message || 'Student unblocked.');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleSaveMaintenance = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api.post('/admin/maintenance', maintenance);
+      setMaintenance(res.maintenance);
+      showToast(res.message || 'Maintenance status updated.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   const handleCreateDept = async (e) => {
@@ -188,6 +257,7 @@ export default function AdminPage() {
           { id: 'students', label: 'Student Accounts', icon: Users },
           { id: 'taxonomy', label: 'Departments & Subjects', icon: Plus },
           { id: 'reports', label: `Content Reports (${reports.filter((r) => r.status === 'open').length})`, icon: Flag },
+          { id: 'standing', label: `Standing & Maintenance (${standingList.filter((st) => st.isBlocked).length} blocked)`, icon: Award },
           { id: 'audit', label: `Security Audit Logs (${auditLogs.length})`, icon: ShieldAlert },
         ].map((item) => {
           const Icon = item.icon;
@@ -551,7 +621,7 @@ export default function AdminPage() {
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === 'audit' ? (
         <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
           <div className="px-5 py-3 border-b border-[#E5E0D5] flex items-center justify-between bg-[#FAF8F4]">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -617,7 +687,123 @@ export default function AdminPage() {
           </table>
           </div>
         </div>
-      )}
+      ) : tab === 'standing' ? (
+        <div className="space-y-6">
+          {/* Global Account Maintenance Control */}
+          <form
+            onSubmit={handleSaveMaintenance}
+            className="bg-white border border-indigo-100 rounded-2xl p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-editorial text-xl font-bold text-indigo-950 inline-flex items-center gap-2">
+                <Wrench className="w-5 h-5 text-indigo-600" />
+                Account Maintenance Mode
+              </h3>
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(maintenance.enabled)}
+                  onChange={(e) => setMaintenance({ ...maintenance, enabled: e.target.checked })}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+                {maintenance.enabled ? 'Maintenance Active' : 'Normal Operation'}
+              </label>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                value={maintenance.message || ''}
+                onChange={(e) => setMaintenance({ ...maintenance, message: e.target.value })}
+                placeholder="Maintenance notice displayed on student dashboards…"
+                className="flex-1 px-3.5 py-2 rounded-xl border border-indigo-100 text-xs sm:text-sm"
+              />
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shrink-0"
+              >
+                Save Maintenance
+              </button>
+            </div>
+          </form>
+
+          {/* Student Standing Table */}
+          <div className="bg-white border border-indigo-100 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-indigo-50 bg-indigo-50/50 text-xs font-bold uppercase text-indigo-800">
+              Rewards, Penalties &amp; Warnings (More than 7 warnings = 24h auto-block)
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 border-b border-slate-100 text-[11px] uppercase text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3">Student</th>
+                    <th className="px-5 py-3">Rewards</th>
+                    <th className="px-5 py-3">Penalties</th>
+                    <th className="px-5 py-3">Warnings</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {standingList.map((st) => (
+                    <tr key={st.id} className="hover:bg-slate-50/60">
+                      <td className="px-5 py-3">
+                        <p className="font-bold text-slate-900">{st.fullName}</p>
+                        <p className="text-[11px] font-code text-slate-500">{st.email}</p>
+                      </td>
+                      <td className="px-5 py-3 font-bold text-emerald-700">+{st.rewardPoints}</td>
+                      <td className="px-5 py-3 font-bold text-rose-700">-{st.penaltyPoints}</td>
+                      <td className="px-5 py-3 font-bold text-amber-700">{st.warningsCount} / 7</td>
+                      <td className="px-5 py-3">
+                        {st.isBlocked ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold">
+                            <AlertTriangle className="w-3 h-3" /> Blocked ({st.remainingText})
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">
+                            {st.tier}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3 text-right space-x-1.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleReward(st.id)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold"
+                        >
+                          + Reward
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePenalty(st.id)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold"
+                        >
+                          − Penalty
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWarning(st.id)}
+                          className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold"
+                        >
+                          ⚠ Warn
+                        </button>
+                        {st.isBlocked && (
+                          <button
+                            type="button"
+                            onClick={() => handleUnblock(st.id)}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold"
+                          >
+                            Unblock
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

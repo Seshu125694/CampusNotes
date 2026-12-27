@@ -1,6 +1,12 @@
 const db = require('../config/db');
 const { deleteStoredFile } = require('../services/storageService');
 const { logAudit } = require('../services/auditService');
+const {
+  applyStandingAction,
+  getStudentStanding,
+  getMaintenanceStatus,
+  setMaintenanceStatus,
+} = require('../services/standingService');
 const { sanitizeText } = require('../middleware/validate');
 
 async function getAnalytics(_req, res) {
@@ -325,6 +331,142 @@ async function listAuditLogs(_req, res) {
   }
 }
 
+async function listStanding(_req, res) {
+  try {
+    const students = await db.query(
+      'SELECT id, full_name, email, roll_number, is_active FROM students ORDER BY id ASC'
+    );
+    const items = [];
+    for (const s of students) {
+      const standing = await getStudentStanding(s.id);
+      items.push({
+        id: s.id,
+        fullName: s.full_name,
+        email: s.email,
+        rollNumber: s.roll_number || '',
+        isActive: Boolean(s.is_active),
+        ...standing,
+      });
+    }
+    const maintenance = await getMaintenanceStatus();
+    return res.json({ students: items, maintenance });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load account standing list' });
+  }
+}
+
+async function grantReward(req, res) {
+  try {
+    const studentId = Number(req.params.id);
+    const { points = 10, reason = 'Quality note contribution' } = req.body || {};
+    const { standing } = await applyStandingAction({
+      studentId,
+      eventType: 'reward',
+      points: Math.max(1, Number(points) || 10),
+      reason,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({ message: 'Reward points awarded.', standing });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to award reward' });
+  }
+}
+
+async function applyPenalty(req, res) {
+  try {
+    const studentId = Number(req.params.id);
+    const { points = 10, reason = 'Policy violation penalty' } = req.body || {};
+    const { standing } = await applyStandingAction({
+      studentId,
+      eventType: 'penalty',
+      points: Math.max(1, Number(points) || 10),
+      reason,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({ message: 'Penalty points applied.', standing });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to apply penalty' });
+  }
+}
+
+async function issueWarning(req, res) {
+  try {
+    const studentId = Number(req.params.id);
+    const { reason = 'Community guidelines violation' } = req.body || {};
+    const { standing, autoBlocked } = await applyStandingAction({
+      studentId,
+      eventType: 'warning',
+      reason,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({
+      message: autoBlocked
+        ? `Warning #${standing.warningsCount} issued. Account automatically blocked for 24 hours!`
+        : `Warning ${standing.warningsCount}/7 issued.`,
+      autoBlocked,
+      standing,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to issue warning' });
+  }
+}
+
+async function unblockStudent(req, res) {
+  try {
+    const studentId = Number(req.params.id);
+    const { resetWarnings = true, reason = 'Block lifted by administrator' } = req.body || {};
+    const { standing } = await applyStandingAction({
+      studentId,
+      eventType: 'unblock',
+      reason,
+      resetWarnings: Boolean(resetWarnings),
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({ message: 'Student account unblocked.', standing });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to unblock student' });
+  }
+}
+
+async function getMaintenance(_req, res) {
+  try {
+    const maintenance = await getMaintenanceStatus();
+    return res.json({ maintenance });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load maintenance status' });
+  }
+}
+
+async function updateMaintenance(req, res) {
+  try {
+    const { enabled = false, message = '' } = req.body || {};
+    const maintenance = await setMaintenanceStatus({ enabled: Boolean(enabled), message });
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: enabled ? 'MAINTENANCE_ENABLED' : 'MAINTENANCE_DISABLED',
+      details: maintenance.message,
+      ipAddress: req.ip,
+    });
+    return res.json({
+      message: maintenance.enabled
+        ? 'Account maintenance mode enabled.'
+        : 'Account maintenance mode disabled.',
+      maintenance,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update maintenance mode' });
+  }
+}
+
 module.exports = {
   getAnalytics,
   listStudents,
@@ -338,4 +480,11 @@ module.exports = {
   listReports,
   resolveReport,
   listAuditLogs,
+  listStanding,
+  grantReward,
+  applyPenalty,
+  issueWarning,
+  unblockStudent,
+  getMaintenance,
+  updateMaintenance,
 };

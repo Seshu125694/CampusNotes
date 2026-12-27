@@ -22,4 +22,12 @@ router.post('/subjects', adminController.createSubject);
 router.get('/reports', adminController.listReports);
 router.patch('/reports/:id', adminController.resolveReport);
 
+router.get('/standing', adminController.listStanding);
+router.post('/students/:id/reward', adminController.grantReward);
+router.post('/students/:id/penalty', adminController.applyPenalty);
+router.post('/students/:id/warning', adminController.issueWarning);
+router.post('/students/:id/unblock', adminController.unblockStudent);
+router.get('/maintenance', adminController.getMaintenance);
+router.post('/maintenance', adminController.updateMaintenance);
+
 module.exports = router;

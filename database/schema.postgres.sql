@@ -259,6 +259,34 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS account_standing (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL UNIQUE REFERENCES students(id) ON DELETE CASCADE,
+  reward_points INTEGER NOT NULL DEFAULT 0,
+  penalty_points INTEGER NOT NULL DEFAULT 0,
+  warnings_count INTEGER NOT NULL DEFAULT 0,
+  blocked_until BIGINT,
+  maintenance_mode INTEGER NOT NULL DEFAULT 0,
+  last_reason TEXT,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS account_events (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  event_type VARCHAR(30) NOT NULL,
+  points_delta INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL,
+  created_by VARCHAR(160),
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS site_settings (
+  setting_key VARCHAR(80) PRIMARY KEY,
+  setting_value TEXT NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Safe schema evolution for pre-existing PostgreSQL tables (MUST run BEFORE indexes!)
 ALTER TABLE notes ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE notes ADD COLUMN IF NOT EXISTS search_vector tsvector GENERATED ALWAYS AS (
@@ -284,6 +312,7 @@ CREATE INDEX IF NOT EXISTS idx_discussions_note_id ON note_discussions(note_id);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_student ON bookmarks(student_id);
 CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(email);
 CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, user_role);
+CREATE INDEX IF NOT EXISTS idx_account_events_student ON account_events(student_id, created_at DESC);
 
 -- Auto-updating updated_at PL/pgSQL Trigger
 CREATE OR REPLACE FUNCTION set_updated_at()

@@ -38,6 +38,9 @@ const TABLES_IN_ORDER = [
   'user_subscriptions',
   'password_resets',
   'payment_orders',
+  'account_standing',
+  'account_events',
+  'site_settings',
 ];
 
 async function migrate() {

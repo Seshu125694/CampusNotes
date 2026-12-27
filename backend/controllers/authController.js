@@ -5,6 +5,7 @@ const db = require('../config/db');
 const { signToken, revokeToken } = require('../middleware/auth');
 const { sanitizeText, isValidEmail, validatePasswordStrength } = require('../middleware/validate');
 const { logAudit } = require('../services/auditService');
+const { checkStudentBlock, getStudentStanding } = require('../services/standingService');
 
 // In-memory brute-force protection per email
 const failedLoginTracker = new Map();
@@ -331,6 +332,15 @@ async function login(req, res) {
 
     if (!student.is_active) {
       return res.status(403).json({ error: 'Your student account has been deactivated by an administrator' });
+    }
+
+    const blockStatus = await checkStudentBlock(student.id);
+    if (blockStatus.isBlocked) {
+      return res.status(403).json({
+        error: `Account temporarily blocked for 24 hours (${blockStatus.warningsCount} warnings — limit is 7). Try again in ${blockStatus.remainingText}.`,
+        code: 'ACCOUNT_BLOCKED_24H',
+        blockedUntil: blockStatus.blockedUntil,
+      });
     }
 
     const valid = await bcrypt.compare(password, student.password_hash);
@@ -1476,6 +1486,15 @@ async function resetPassword(req, res) {
   }
 }
 
+async function getStanding(req, res) {
+  try {
+    const standing = await getStudentStanding(req.user.id);
+    return res.json({ standing });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load account standing' });
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -1483,6 +1502,7 @@ module.exports = {
   forgotPassword,
   resetPassword,
   changePassword,
+  getStanding,
   getProfile,
   updateProfile,
   getNotifications,

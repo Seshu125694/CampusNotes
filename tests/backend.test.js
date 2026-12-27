@@ -887,3 +887,113 @@ test('Payment-before-registration, duplicate protection, and unpaid ₹499 hold 
     body: JSON.stringify({ planCode: 'free', billingCycle: 'monthly' }),
   });
 });
+
+test('Rewards, penalties, >7 warnings 24h auto-block, unblock, and account maintenance work', async () => {
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@campusnotes.edu', password: 'Admin@123', role: 'admin' }),
+  });
+  const admin = await adminLogin.json();
+
+  const studentLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'meera@campusnotes.edu', password: 'Student@123', role: 'student' }),
+  });
+  const meera = await studentLogin.json();
+
+  // Reset Meera's standing row cleanly
+  await db.execute('DELETE FROM account_events WHERE student_id = ?', [meera.user.id]);
+  await db.execute('DELETE FROM account_standing WHERE student_id = ?', [meera.user.id]);
+
+  // Award +20 reward & apply -5 penalty
+  const rewardRes = await fetch(`${baseUrl}/api/admin/students/${meera.user.id}/reward`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({ points: 20, reason: 'Verified ECE lab manual' }),
+  });
+  assert.equal(rewardRes.status, 200);
+
+  const penaltyRes = await fetch(`${baseUrl}/api/admin/students/${meera.user.id}/penalty`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({ points: 5, reason: 'Duplicate PDF upload' }),
+  });
+  assert.equal(penaltyRes.status, 200);
+
+  const standingRes = await fetch(`${baseUrl}/api/auth/standing`, {
+    headers: { Authorization: `Bearer ${meera.token}` },
+  });
+  assert.equal(standingRes.status, 200);
+  const { standing } = await standingRes.json();
+  assert.equal(standing.rewardPoints, 20);
+  assert.equal(standing.penaltyPoints, 5);
+  assert.equal(standing.netScore, 15);
+  assert.equal(standing.tier, 'Bronze');
+
+  // Warnings 1..7 do NOT block account
+  for (let i = 1; i <= 7; i += 1) {
+    const wRes = await fetch(`${baseUrl}/api/admin/students/${meera.user.id}/warning`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+      body: JSON.stringify({ reason: `Warning #${i}` }),
+    });
+    assert.equal(wRes.status, 200);
+    const wData = await wRes.json();
+    assert.equal(wData.autoBlocked, false);
+  }
+
+  // Warning #8 (> 7 warnings) MUST auto-block for 24 hours!
+  const w8Res = await fetch(`${baseUrl}/api/admin/students/${meera.user.id}/warning`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({ reason: 'Warning #8 threshold exceeded' }),
+  });
+  assert.equal(w8Res.status, 200);
+  const w8Data = await w8Res.json();
+  assert.equal(w8Data.autoBlocked, true);
+  assert.equal(w8Data.standing.isBlocked, true);
+
+  // Blocked student cannot sign in (403 ACCOUNT_BLOCKED_24H)
+  const blockedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'meera@campusnotes.edu', password: 'Student@123', role: 'student' }),
+  });
+  assert.equal(blockedLogin.status, 403);
+  const blockedJson = await blockedLogin.json();
+  assert.equal(blockedJson.code, 'ACCOUNT_BLOCKED_24H');
+
+  // Admin unblocks student & resets warnings
+  const unblockRes = await fetch(`${baseUrl}/api/admin/students/${meera.user.id}/unblock`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({ resetWarnings: true, reason: 'Appeal approved' }),
+  });
+  assert.equal(unblockRes.status, 200);
+
+  const restoredLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'meera@campusnotes.edu', password: 'Student@123', role: 'student' }),
+  });
+  assert.equal(restoredLogin.status, 200);
+
+  // Maintenance mode toggle persists & appears in /api/health
+  const maintOn = await fetch(`${baseUrl}/api/admin/maintenance`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({ enabled: true, message: 'Scheduled DB maintenance' }),
+  });
+  assert.equal(maintOn.status, 200);
+  const healthOn = await (await fetch(`${baseUrl}/api/health`)).json();
+  assert.equal(healthOn.maintenance.enabled, true);
+
+  // Reset maintenance mode off
+  await fetch(`${baseUrl}/api/admin/maintenance`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({ enabled: false, message: '' }),
+  });
+});

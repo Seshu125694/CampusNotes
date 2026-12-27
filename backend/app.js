@@ -8,6 +8,7 @@ const db = require('./config/db');
 const { seedIfEmpty } = require('./services/seedService');
 const { validateStorageConfiguration } = require('./services/storageService');
 const { enforceUnpaidSubscriptionHolds } = require('./controllers/authController');
+const { getMaintenanceStatus } = require('./services/standingService');
 const { apiLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/authRoutes');
 const notesRoutes = require('./routes/notesRoutes');
@@ -39,11 +40,13 @@ app.get('/api/health', async (_req, res) => {
   try {
     await db.initDatabase();
     const dbInfo = db.getDatabaseInfo();
+    const maintenance = await getMaintenanceStatus();
     res.json({
       status: 'ok',
       service: 'campusnotes-api',
       database: dbInfo.client,
       databaseInfo: dbInfo,
+      maintenance,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
