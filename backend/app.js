@@ -41,10 +41,25 @@ app.get('/api/health', async (_req, res) => {
   try {
     await db.initDatabase();
     const dbInfo = db.getDatabaseInfo();
-    const [maintenance, autoMaintenance] = await Promise.all([
-      getMaintenanceStatus(),
-      getAutoMaintenanceStatus(),
-    ]);
+    let maintenance = { enabled: false, message: '' };
+    let autoMaintenance = {
+      enabled: true,
+      scheduleType: 'monthly_window',
+      windowStartDay: 1,
+      windowEndDay: 4,
+      durationMinutes: 20,
+      scheduleLabel: 'Monthly 1–4 (20 min)',
+    };
+    try {
+      const [m, am] = await Promise.all([
+        getMaintenanceStatus(),
+        getAutoMaintenanceStatus(),
+      ]);
+      maintenance = m;
+      autoMaintenance = am;
+    } catch {
+      // Keep health check fast and non-blocking even if settings query is slow
+    }
     res.json({
       status: 'ok',
       service: 'campusnotes-api',

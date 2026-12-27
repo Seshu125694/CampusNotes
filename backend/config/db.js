@@ -91,6 +91,8 @@ async function initDatabase() {
             connectionString: env.databaseUrl,
             ssl: env.dbSsl ? { rejectUnauthorized: false } : undefined,
             max: 10,
+            connectionTimeoutMillis: 15000,
+            idleTimeoutMillis: 30000,
           }
         : {
             host: env.dbHost,
@@ -100,8 +102,13 @@ async function initDatabase() {
             database: env.dbName,
             ssl: env.dbSsl ? { rejectUnauthorized: false } : undefined,
             max: 10,
+            connectionTimeoutMillis: 15000,
+            idleTimeoutMillis: 30000,
           };
       pgPool = new PgPool(config);
+      pgPool.on('error', (err) => {
+        console.error('PostgreSQL pool error:', err.message);
+      });
       await createPostgresSchema(pgPool);
     }
     return;
@@ -496,12 +503,13 @@ async function execute(sql, params = []) {
   if (client === 'postgres') {
     let pgSql = toPostgresParams(sql).trim();
     const isInsert = /^INSERT\s+INTO\s+/i.test(pgSql);
-    if (isInsert && !/\bRETURNING\b/i.test(pgSql)) {
+    const hasNoIdTable = /^INSERT\s+INTO\s+site_settings\b/i.test(pgSql);
+    if (isInsert && !hasNoIdTable && !/\bRETURNING\b/i.test(pgSql)) {
       pgSql = pgSql.replace(/;?\s*$/, ' RETURNING id');
     }
     const res = await pgPool.query(pgSql, params);
     return {
-      insertId: isInsert ? Number(res.rows?.[0]?.id || 0) : 0,
+      insertId: isInsert && !hasNoIdTable ? Number(res.rows?.[0]?.id || 0) : 0,
       affectedRows: Number(res.rowCount || 0),
     };
   }
