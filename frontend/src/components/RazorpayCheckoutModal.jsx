@@ -10,6 +10,9 @@ import {
   X,
   QrCode,
   ArrowLeft,
+  Fingerprint,
+  Bell,
+  Delete,
 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -48,14 +51,18 @@ function detectCardBrand(num) {
 
 export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, onVerified }) {
   const [method, setMethod] = useState('upi');
-  const [step, setStep] = useState('select'); // 'select' | 'processing' | 'success'
+  const [step, setStep] = useState('select'); // 'select' | 'upi_auth' | 'processing' | 'success'
   const [error, setError] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(600);
 
-  // Method-specific realistic fields (never transmitted raw to backend)
+  // Method-specific fields (never sent raw to backend)
   const [upiMode, setUpiMode] = useState('id'); // 'id' | 'qr'
   const [upiApp, setUpiApp] = useState('GPay');
   const [upiId, setUpiId] = useState('');
+  const [upiAuthMode, setUpiAuthMode] = useState('pin'); // 'pin' | 'biometric'
+  const [upiPin, setUpiPin] = useState('');
+  const [bioScanning, setBioScanning] = useState(false);
+
   const [cardNumber, setCardNumber] = useState('');
   const [cardName, setCardName] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
@@ -76,6 +83,39 @@ export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
   const cardBrand = detectCardBrand(cardNumber);
+
+  const methodSummary =
+    method === 'upi'
+      ? upiMode === 'qr'
+        ? `${upiApp} QR`
+        : `${upiApp} (${upiId.trim() || 'UPI'})`
+      : method === 'card'
+      ? `${cardBrand} •••• ${cardNumber.replace(/\s/g, '').slice(-4)}`
+      : BANKS.find((b) => b.code === selectedBank)?.name || 'Netbanking';
+
+  const completePayment = async (authLabel) => {
+    setError('');
+    setStep('processing');
+    try {
+      const verifyEndpoint = order.isGuest ? '/auth/razorpay/guest-verify' : '/auth/razorpay/verify';
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+
+      const verifyRes = await api.post(verifyEndpoint, {
+        razorpay_order_id: order.orderId,
+        sandboxApprove: true,
+      });
+
+      setVerifiedData({ ...verifyRes, authLabel });
+      setStep('success');
+
+      window.setTimeout(() => {
+        onVerified(verifyRes);
+      }, 1500);
+    } catch (err) {
+      setStep('select');
+      setError(err.message || 'Payment verification failed. Please retry.');
+    }
+  };
 
   const validateInput = () => {
     if (method === 'upi' && upiMode === 'id') {
@@ -113,37 +153,46 @@ export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, 
     }
 
     setError('');
-    setStep('processing');
-
-    try {
-      const verifyEndpoint = order.isGuest ? '/auth/razorpay/guest-verify' : '/auth/razorpay/verify';
-      await new Promise((resolve) => window.setTimeout(resolve, 1600));
-
-      const verifyRes = await api.post(verifyEndpoint, {
-        razorpay_order_id: order.orderId,
-        sandboxApprove: true,
-      });
-
-      setVerifiedData(verifyRes);
-      setStep('success');
-
-      window.setTimeout(() => {
-        onVerified(verifyRes);
-      }, 1500);
-    } catch (err) {
-      setStep('select');
-      setError(err.message || 'Payment verification failed. Please retry.');
+    if (method === 'upi') {
+      // Transition to realistic UPI Collect Notification + PIN / Biometric authorization screen
+      setUpiPin('');
+      setUpiAuthMode('pin');
+      setStep('upi_auth');
+      return;
     }
+
+    await completePayment(method === 'card' ? 'Card OTP Verified' : 'Bank Auth Verified');
   };
 
-  const methodSummary =
-    method === 'upi'
-      ? upiMode === 'qr'
-        ? 'UPI QR'
-        : `${upiApp} (${upiId.trim()})`
-      : method === 'card'
-      ? `${cardBrand} •••• ${cardNumber.replace(/\s/g, '').slice(-4)}`
-      : BANKS.find((b) => b.code === selectedBank)?.name || 'Netbanking';
+  const handleUpiPinDigit = (digit) => {
+    setError('');
+    setUpiPin((prev) => (prev.length < 6 ? `${prev}${digit}` : prev));
+  };
+
+  const handleUpiPinBackspace = () => {
+    setUpiPin((prev) => prev.slice(0, -1));
+  };
+
+  const handleApproveUpiPin = async () => {
+    if (upiPin.length !== 4 && upiPin.length !== 6) {
+      setError('Enter your 4-digit or 6-digit UPI PIN to approve.');
+      return;
+    }
+    await completePayment('UPI PIN Verified');
+  };
+
+  const handleApproveBiometric = async () => {
+    setError('');
+    setBioScanning(true);
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 1100));
+      setBioScanning(false);
+      await completePayment('Biometric Verified');
+    } catch {
+      setBioScanning(false);
+      setError('Biometric verification cancelled. Use UPI PIN instead.');
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
@@ -170,7 +219,7 @@ export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, 
             </p>
             <p className="text-[10px] text-sky-200 font-code mt-1">{mins}:{secs}</p>
           </div>
-          {step === 'select' && (
+          {(step === 'select' || step === 'upi_auth') && (
             <button
               type="button"
               onClick={onClose}
@@ -182,8 +231,164 @@ export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, 
           )}
         </div>
 
-        {/* Body */}
-        {step === 'processing' ? (
+        {/* Step: UPI Notification + PIN / Biometric Authorization */}
+        {step === 'upi_auth' ? (
+          <div className="p-5 space-y-4">
+            {/* Realistic Push Payment Notification Banner */}
+            <div className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-3.5 shadow-md flex items-start gap-3 animate-fade-up">
+              <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4 text-amber-200 animate-pulse" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-100">
+                  {upiApp} • Payment Request Sent
+                </p>
+                <p className="text-xs text-white mt-0.5 leading-snug">
+                  <strong>CampusNotes</strong> requested{' '}
+                  <strong>₹{Number(order.amountInr).toLocaleString('en-IN')}</strong>. Approve using your{' '}
+                  <strong>UPI PIN</strong> or <strong>Biometric</strong>.
+                </p>
+              </div>
+            </div>
+
+            {/* Auth Mode Switch */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setUpiAuthMode('pin');
+                  setError('');
+                }}
+                className={`py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  upiAuthMode === 'pin' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                UPI PIN
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUpiAuthMode('biometric');
+                  setError('');
+                }}
+                className={`py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  upiAuthMode === 'biometric' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                <Fingerprint className="w-3.5 h-3.5" />
+                Biometric
+              </button>
+            </div>
+
+            {upiAuthMode === 'pin' ? (
+              <div className="space-y-3">
+                <div className="text-center">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Enter 4 or 6 Digit UPI PIN
+                  </p>
+                  <div className="flex items-center justify-center gap-2.5 mt-2.5">
+                    {[0, 1, 2, 3, 4, 5].map((idx) => (
+                      <span
+                        key={idx}
+                        className={`w-3.5 h-3.5 rounded-full border-2 transition-all ${
+                          idx < upiPin.length
+                            ? 'bg-indigo-600 border-indigo-600 scale-110'
+                            : 'bg-slate-100 border-slate-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Numeric UPI Keypad */}
+                <div className="grid grid-cols-3 gap-2 max-w-[240px] mx-auto pt-1">
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                    <button
+                      key={digit}
+                      type="button"
+                      onClick={() => handleUpiPinDigit(digit)}
+                      className="h-11 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-base font-bold text-slate-800 active:scale-95 transition-all"
+                    >
+                      {digit}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setStep('select')}
+                    className="h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-600"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpiPinDigit('0')}
+                    className="h-11 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-base font-bold text-slate-800 active:scale-95 transition-all"
+                  >
+                    0
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleUpiPinBackspace}
+                    className="h-11 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center"
+                    aria-label="Backspace"
+                  >
+                    <Delete className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {error && (
+                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 text-center">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleApproveUpiPin}
+                  disabled={upiPin.length < 4}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 text-white text-sm font-bold shadow-md transition-all active:scale-95 disabled:opacity-50"
+                >
+                  Approve &amp; Pay ₹{Number(order.amountInr).toLocaleString('en-IN')}
+                </button>
+              </div>
+            ) : (
+              <div className="py-4 text-center space-y-4">
+                <button
+                  type="button"
+                  onClick={handleApproveBiometric}
+                  disabled={bioScanning}
+                  className={`w-24 h-24 mx-auto rounded-full border-4 flex items-center justify-center transition-all active:scale-95 ${
+                    bioScanning
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-600 animate-pulse scale-105'
+                      : 'border-indigo-200 bg-indigo-50 text-indigo-600 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600'
+                  }`}
+                >
+                  <Fingerprint className="w-12 h-12" />
+                </button>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    {bioScanning ? 'Scanning Fingerprint / Face ID…' : 'Tap Sensor to Authorize Payment'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Confirm ₹{Number(order.amountInr).toLocaleString('en-IN')} to <strong>CampusNotes</strong> via {upiApp}.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep('select')}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1"
+                >
+                  <ArrowLeft className="w-3 h-3" /> Change payment method
+                </button>
+              </div>
+            )}
+
+            <p className="text-[10px] text-center text-slate-400">
+              Preview only — your UPI PIN is never transmitted or stored.
+            </p>
+          </div>
+        ) : step === 'processing' ? (
           <div className="p-10 text-center space-y-4">
             <div className="w-14 h-14 mx-auto rounded-full bg-indigo-50 flex items-center justify-center">
               <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
@@ -220,6 +425,12 @@ export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, 
                 <span>Method:</span>
                 <span className="text-slate-800">{methodSummary}</span>
               </div>
+              {verifiedData?.authLabel && (
+                <div className="flex justify-between">
+                  <span>Authorization:</span>
+                  <span className="font-bold text-emerald-700">{verifiedData.authLabel}</span>
+                </div>
+              )}
             </div>
             <p className="text-[11px] text-indigo-600 font-semibold">
               {order.isGuest ? 'Redirecting to complete your registration…' : 'Activating your plan…'}
@@ -323,7 +534,7 @@ export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, 
                       <QrCode className="w-24 h-24 text-slate-800" />
                     </div>
                     <p className="text-[11px] text-slate-600">
-                      Scan with GPay, PhonePe, Paytm or BHIM, then click Pay below.
+                      Scan with GPay, PhonePe, Paytm or BHIM, then continue to PIN / Biometric approval.
                     </p>
                   </div>
                 )}
@@ -407,7 +618,9 @@ export default function RazorpayCheckoutModal({ order, userEmail = '', onClose, 
               className="w-full py-3 rounded-xl bg-gradient-to-r from-[#0B3B78] to-[#1D4ED8] text-white text-sm font-bold hover:opacity-95 shadow-lg transition-all active:scale-95 inline-flex items-center justify-center gap-2"
             >
               <Lock className="w-4 h-4" />
-              Pay ₹{Number(order.amountInr).toLocaleString('en-IN')} Now
+              {method === 'upi'
+                ? `Send ₹${Number(order.amountInr).toLocaleString('en-IN')} Request to ${upiApp}`
+                : `Pay ₹${Number(order.amountInr).toLocaleString('en-IN')} Now`}
             </button>
 
             <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
