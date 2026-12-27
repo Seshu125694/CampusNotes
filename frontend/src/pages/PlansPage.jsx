@@ -3,22 +3,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Crown,
-  Sparkles,
   Users,
   ShieldCheck,
   ArrowRight,
   Zap,
   BookOpen,
   CreditCard,
-  Smartphone,
-  Landmark,
-  X,
   Receipt,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { loadRazorpayScript } from '../utils/razorpay';
+import RazorpayCheckoutModal from '../components/RazorpayCheckoutModal';
 
 const PLAN_ICONS = {
   free: BookOpen,
@@ -62,10 +59,8 @@ export default function PlansPage() {
   const [updatingCode, setUpdatingCode] = useState('');
   const [payments, setPayments] = useState([]);
 
-  // Sandbox Razorpay Checkout modal state (used when live keys are not yet configured)
+  // Realistic Checkout modal state (used when live keys are not yet configured)
   const [sandboxOrder, setSandboxOrder] = useState(null);
-  const [sandboxMethod, setSandboxMethod] = useState('upi');
-  const [verifyingSandbox, setVerifyingSandbox] = useState(false);
 
   const loadPayments = useCallback(async () => {
     if (!user) {
@@ -185,46 +180,33 @@ export default function PlansPage() {
     }
   };
 
-  const handleConfirmSandboxPayment = async () => {
-    if (!sandboxOrder) return;
-    setVerifyingSandbox(true);
-    try {
-      const verifyEndpoint = sandboxOrder.isGuest ? '/auth/razorpay/guest-verify' : '/auth/razorpay/verify';
-      const verifyRes = await api.post(verifyEndpoint, {
-        razorpay_order_id: sandboxOrder.orderId,
-        sandboxApprove: true,
-      });
+  const handleSandboxVerified = async (verifyRes) => {
+    const wasGuest = Boolean(sandboxOrder?.isGuest);
+    setSandboxOrder(null);
 
-      if (sandboxOrder.isGuest) {
-        const payload = {
-          planCode: verifyRes.planCode,
-          billingCycle: verifyRes.billingCycle,
-          paymentOrderId: verifyRes.paymentOrderId,
-          paymentToken: verifyRes.paymentToken,
-          amountInr: verifyRes.amountInr,
-        };
-        sessionStorage.setItem('campusnotes_verified_payment', JSON.stringify(payload));
-        showToast('Payment verified! Now complete your account registration.');
-        setSandboxOrder(null);
-        navigate(
-          `/auth?mode=register&plan=${encodeURIComponent(payload.planCode)}&cycle=${encodeURIComponent(
-            payload.billingCycle
-          )}&paymentOrderId=${encodeURIComponent(payload.paymentOrderId)}&paymentToken=${encodeURIComponent(
-            payload.paymentToken
-          )}`
-        );
-        return;
-      }
-
-      await refreshSubscription();
-      await loadPayments();
-      showToast(verifyRes.message || 'Payment verified & subscription activated!');
-      setSandboxOrder(null);
-    } catch (err) {
-      showToast(err.message || 'Payment confirmation failed', 'error');
-    } finally {
-      setVerifyingSandbox(false);
+    if (wasGuest) {
+      const payload = {
+        planCode: verifyRes.planCode,
+        billingCycle: verifyRes.billingCycle,
+        paymentOrderId: verifyRes.paymentOrderId,
+        paymentToken: verifyRes.paymentToken,
+        amountInr: verifyRes.amountInr,
+      };
+      sessionStorage.setItem('campusnotes_verified_payment', JSON.stringify(payload));
+      showToast('Payment verified! Now complete your account registration.');
+      navigate(
+        `/auth?mode=register&plan=${encodeURIComponent(payload.planCode)}&cycle=${encodeURIComponent(
+          payload.billingCycle
+        )}&paymentOrderId=${encodeURIComponent(payload.paymentOrderId)}&paymentToken=${encodeURIComponent(
+          payload.paymentToken
+        )}`
+      );
+      return;
     }
+
+    await refreshSubscription();
+    await loadPayments();
+    showToast(verifyRes.message || 'Payment verified & subscription activated!');
   };
 
   const activeCode = subscription?.planCode || 'free';
@@ -538,89 +520,14 @@ export default function PlansPage() {
         )}
       </div>
 
-      {/* Sandbox Razorpay Checkout Modal */}
+      {/* Realistic Razorpay Checkout Modal */}
       {sandboxOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-indigo-100 w-full max-w-md overflow-hidden animate-fade-up">
-            <div className="bg-gradient-to-r from-[#0C2340] to-indigo-700 text-white p-5 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-cyan-200 font-bold">
-                  Razorpay Test Checkout
-                </p>
-                <h3 className="font-editorial text-xl font-bold mt-0.5">
-                  {sandboxOrder.planName} ({sandboxOrder.billingCycle})
-                </h3>
-                <p className="text-xs text-indigo-100 font-code mt-0.5">
-                  Order: {sandboxOrder.orderId}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSandboxOrder(null)}
-                className="p-1.5 rounded-lg hover:bg-white/15"
-                aria-label="Close checkout"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-5">
-              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100">
-                <span className="text-xs font-bold text-indigo-900">Amount Payable</span>
-                <span className="text-2xl font-extrabold text-indigo-950">
-                  ₹{Number(sandboxOrder.amountInr).toLocaleString('en-IN')}
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Choose Payment Method
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'upi', label: 'UPI / QR', icon: Smartphone },
-                    { id: 'card', label: 'Card', icon: CreditCard },
-                    { id: 'netbanking', label: 'Netbanking', icon: Landmark },
-                  ].map((m) => {
-                    const MIcon = m.icon;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setSandboxMethod(m.id)}
-                        className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${
-                          sandboxMethod === m.id
-                            ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <MIcon className="w-4 h-4" />
-                        {m.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 leading-relaxed">
-                <strong>Sandbox Mode:</strong> No real money will be charged. Add{' '}
-                <code className="font-code">RAZORPAY_KEY_ID</code> &amp;{' '}
-                <code className="font-code">RAZORPAY_KEY_SECRET</code> on Render to switch to live Razorpay Checkout.
-              </p>
-
-              <button
-                type="button"
-                disabled={verifyingSandbox}
-                onClick={handleConfirmSandboxPayment}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 text-white text-sm font-bold hover:opacity-95 shadow-lg transition-all active:scale-95 disabled:opacity-60"
-              >
-                {verifyingSandbox
-                  ? 'Verifying Payment…'
-                  : `Pay ₹${Number(sandboxOrder.amountInr).toLocaleString('en-IN')} (${sandboxMethod.toUpperCase()})`}
-              </button>
-            </div>
-          </div>
-        </div>
+        <RazorpayCheckoutModal
+          order={sandboxOrder}
+          userEmail={user?.email || ''}
+          onClose={() => setSandboxOrder(null)}
+          onVerified={handleSandboxVerified}
+        />
       )}
     </div>
   );
