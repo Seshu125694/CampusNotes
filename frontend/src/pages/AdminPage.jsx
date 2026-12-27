@@ -15,6 +15,7 @@ import {
   Award,
   AlertTriangle,
   Wrench,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -32,6 +33,9 @@ export default function AdminPage() {
   const [standingList, setStandingList] = useState([]);
   const [maintenance, setMaintenance] = useState({ enabled: false, message: '' });
   const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState('');
+  const [actionModal, setActionModal] = useState(null); // { type: 'reject'|'delete'|'reward'|'penalty'|'warning', targetId, title, points, reason }
+  const [modalBusy, setModalBusy] = useState(false);
 
   const [newDept, setNewDept] = useState({ code: '', name: '', description: '' });
   const [newSubject, setNewSubject] = useState({
@@ -84,94 +88,129 @@ export default function AdminPage() {
   }
 
   const handleApprove = async (id) => {
+    setBusyKey(`approve-${id}`);
     try {
       await api.patch(`/admin/notes/${id}/approve`, {});
       showToast('Note approved and published.');
       await loadAdminData();
     } catch (err) {
       showToast(err.message || 'Failed to approve note', 'error');
+    } finally {
+      setBusyKey('');
     }
   };
 
-  const handleReject = async (id) => {
-    const reason = window.prompt('Reason for rejection:', 'Incomplete unit coverage or illegible scan');
-    if (reason === null) return;
-    try {
-      await api.patch(`/admin/notes/${id}/reject`, { reason });
-      showToast('Note marked as rejected.', 'info');
-      await loadAdminData();
-    } catch (err) {
-      showToast(err.message || 'Failed to reject note', 'error');
-    }
+  const handleReject = (id) => {
+    setActionModal({
+      type: 'reject',
+      targetId: id,
+      title: 'Reject Note',
+      reason: 'Incomplete unit coverage or illegible scan',
+      points: 0,
+    });
   };
 
-  const handleDeleteNote = async (id) => {
-    try {
-      await api.delete(`/admin/notes/${id}`);
-      showToast('Note permanently removed.');
-      await loadAdminData();
-    } catch (err) {
-      showToast(err.message || 'Failed to remove note', 'error');
-    }
+  const handleDeleteNote = (id) => {
+    setActionModal({
+      type: 'delete',
+      targetId: id,
+      title: 'Permanently Delete Note',
+      reason: '',
+      points: 0,
+    });
   };
 
   const handleToggleStudent = async (id) => {
+    setBusyKey(`toggle-${id}`);
     try {
       await api.patch(`/admin/students/${id}/toggle`, {});
       showToast('Student account status updated.');
       await loadAdminData();
     } catch (err) {
       showToast(err.message || 'Failed to update student account', 'error');
+    } finally {
+      setBusyKey('');
     }
   };
 
   const handleResolveReport = async (id, status) => {
+    setBusyKey(`report-${id}-${status}`);
     try {
       await api.patch(`/admin/reports/${id}`, { status });
       showToast(`Report ${status}.`);
       await loadAdminData();
     } catch (err) {
       showToast(err.message || 'Failed to resolve report', 'error');
+    } finally {
+      setBusyKey('');
     }
   };
 
-  const handleReward = async (studentId) => {
-    const pts = window.prompt('Reward points to add:', '15');
-    if (pts === null) return;
-    const reason = window.prompt('Reason for reward:', 'Helpful verified notes contribution');
-    if (reason === null) return;
-    try {
-      const res = await api.post(`/admin/students/${studentId}/reward`, { points: Number(pts), reason });
-      showToast(res.message || 'Reward granted!');
-      await loadAdminData();
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
+  const handleReward = (studentId) => {
+    setActionModal({
+      type: 'reward',
+      targetId: studentId,
+      title: 'Award Reward Points',
+      points: 15,
+      reason: 'Helpful verified notes contribution',
+    });
   };
 
-  const handlePenalty = async (studentId) => {
-    const pts = window.prompt('Penalty points to deduct:', '10');
-    if (pts === null) return;
-    const reason = window.prompt('Reason for penalty:', 'Duplicate or low-quality upload');
-    if (reason === null) return;
-    try {
-      const res = await api.post(`/admin/students/${studentId}/penalty`, { points: Number(pts), reason });
-      showToast(res.message || 'Penalty applied.', 'info');
-      await loadAdminData();
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
+  const handlePenalty = (studentId) => {
+    setActionModal({
+      type: 'penalty',
+      targetId: studentId,
+      title: 'Apply Penalty Points',
+      points: 10,
+      reason: 'Duplicate or low-quality upload',
+    });
   };
 
-  const handleWarning = async (studentId) => {
-    const reason = window.prompt('Warning reason (>7 warnings auto-blocks for 24 hours):', 'Policy violation');
-    if (reason === null) return;
+  const handleWarning = (studentId) => {
+    setActionModal({
+      type: 'warning',
+      targetId: studentId,
+      title: 'Issue Account Warning (>7 = 24h Auto-Block)',
+      points: 0,
+      reason: 'Community guidelines violation',
+    });
+  };
+
+  const handleSubmitActionModal = async (e) => {
+    e.preventDefault();
+    if (!actionModal) return;
+    setModalBusy(true);
     try {
-      const res = await api.post(`/admin/students/${studentId}/warning`, { reason });
-      showToast(res.message || 'Warning issued.', res.autoBlocked ? 'error' : 'info');
+      if (actionModal.type === 'reject') {
+        await api.patch(`/admin/notes/${actionModal.targetId}/reject`, { reason: actionModal.reason });
+        showToast('Note marked as rejected.', 'info');
+      } else if (actionModal.type === 'delete') {
+        await api.delete(`/admin/notes/${actionModal.targetId}`);
+        showToast('Note permanently removed.');
+      } else if (actionModal.type === 'reward') {
+        const res = await api.post(`/admin/students/${actionModal.targetId}/reward`, {
+          points: Number(actionModal.points) || 10,
+          reason: actionModal.reason,
+        });
+        showToast(res.message || 'Reward granted!');
+      } else if (actionModal.type === 'penalty') {
+        const res = await api.post(`/admin/students/${actionModal.targetId}/penalty`, {
+          points: Number(actionModal.points) || 10,
+          reason: actionModal.reason,
+        });
+        showToast(res.message || 'Penalty applied.', 'info');
+      } else if (actionModal.type === 'warning') {
+        const res = await api.post(`/admin/students/${actionModal.targetId}/warning`, {
+          reason: actionModal.reason,
+        });
+        showToast(res.message || 'Warning issued.', res.autoBlocked ? 'error' : 'info');
+      }
+      setActionModal(null);
       await loadAdminData();
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(err.message || 'Action failed', 'error');
+    } finally {
+      setModalBusy(false);
     }
   };
 
@@ -247,6 +286,15 @@ export default function AdminPage() {
             Platform Moderation, Analytics &amp; Security
           </h1>
         </div>
+        <button
+          type="button"
+          onClick={loadAdminData}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 transition-all active:scale-95 disabled:opacity-60 shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh Data
+        </button>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-7 animate-fade-up">
@@ -374,10 +422,11 @@ export default function AdminPage() {
                     {n.status !== 'approved' && (
                       <button
                         type="button"
+                        disabled={busyKey === `approve-${n.id}`}
                         onClick={() => handleApprove(n.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-60"
                       >
-                        <Check className="w-3.5 h-3.5" /> Approve
+                        <Check className="w-3.5 h-3.5" /> {busyKey === `approve-${n.id}` ? 'Saving…' : 'Approve'}
                       </button>
                     )}
                     {n.status !== 'rejected' && (
@@ -492,10 +541,11 @@ export default function AdminPage() {
                   <td className="px-5 py-3.5 text-right">
                     <button
                       type="button"
+                      disabled={busyKey === `toggle-${st.id}`}
                       onClick={() => handleToggleStudent(st.id)}
-                      className="px-3 py-1.5 rounded-lg border border-[#E5E0D5] text-xs font-semibold hover:bg-[#FAF8F4]"
+                      className="px-3 py-1.5 rounded-lg border border-[#E5E0D5] text-xs font-semibold hover:bg-[#FAF8F4] disabled:opacity-60"
                     >
-                      {st.is_active ? 'Suspend' : 'Activate'}
+                      {busyKey === `toggle-${st.id}` ? 'Updating…' : st.is_active ? 'Suspend' : 'Activate'}
                     </button>
                   </td>
                 </tr>
@@ -826,6 +876,84 @@ export default function AdminPage() {
           </div>
         </div>
       ) : null}
+
+      {/* In-App Admin Action Modal (replaces window.prompt so every button works in all browsers & WebViews) */}
+      {actionModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSubmitActionModal}
+            className="bg-white rounded-3xl border border-indigo-100 shadow-2xl w-full max-w-md p-6 space-y-4 animate-fade-up"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-editorial text-xl font-bold text-slate-900">{actionModal.title}</h3>
+              <button
+                type="button"
+                onClick={() => setActionModal(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {actionModal.type === 'delete' ? (
+              <p className="text-sm text-slate-600 leading-relaxed">
+                This will permanently remove the note and its stored file. This action cannot be undone.
+              </p>
+            ) : (
+              <>
+                {(actionModal.type === 'reward' || actionModal.type === 'penalty') && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Points</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="1000"
+                      required
+                      value={actionModal.points}
+                      onChange={(e) => setActionModal({ ...actionModal, points: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Reason</label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={actionModal.reason}
+                    onChange={(e) => setActionModal({ ...actionModal, reason: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setActionModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={modalBusy}
+                className={`px-5 py-2 rounded-xl text-xs font-bold text-white shadow-sm disabled:opacity-60 ${
+                  actionModal.type === 'delete' || actionModal.type === 'penalty'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : actionModal.type === 'warning' || actionModal.type === 'reject'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {modalBusy ? 'Processing…' : 'Confirm'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
