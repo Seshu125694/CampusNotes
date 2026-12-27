@@ -13,31 +13,31 @@ async function getAnalytics(_req, res) {
   try {
     const summary = await db.queryOne(`
       SELECT
-        (SELECT COUNT(*) FROM students) AS totalStudents,
-        (SELECT COUNT(*) FROM students WHERE is_active = 1) AS activeStudents,
-        (SELECT COUNT(*) FROM notes) AS totalNotes,
-        (SELECT COUNT(*) FROM notes WHERE status = 'approved') AS approvedNotes,
-        (SELECT COUNT(*) FROM notes WHERE status = 'pending') AS pendingNotes,
-        (SELECT COUNT(*) FROM notes WHERE status = 'rejected') AS rejectedNotes,
-        (SELECT COALESCE(SUM(download_count), 0) FROM notes) AS totalDownloads,
-        (SELECT COUNT(*) FROM reviews) AS totalReviews,
-        (SELECT COUNT(*) FROM reports WHERE status = 'open') AS openReports
+        (SELECT COUNT(*) FROM students) AS total_students,
+        (SELECT COUNT(*) FROM students WHERE is_active = 1) AS active_students,
+        (SELECT COUNT(*) FROM notes) AS total_notes,
+        (SELECT COUNT(*) FROM notes WHERE status = 'approved') AS approved_notes,
+        (SELECT COUNT(*) FROM notes WHERE status = 'pending') AS pending_notes,
+        (SELECT COUNT(*) FROM notes WHERE status = 'rejected') AS rejected_notes,
+        (SELECT COALESCE(SUM(download_count), 0) FROM notes) AS total_downloads,
+        (SELECT COUNT(*) FROM reviews) AS total_reviews,
+        (SELECT COUNT(*) FROM reports WHERE status = 'open') AS open_reports
     `);
 
-    const byDepartment = await db.query(`
-      SELECT d.code, d.name, COUNT(n.id) AS notesCount, COALESCE(SUM(n.download_count), 0) AS downloadsCount
+    const byDepartmentRaw = await db.query(`
+      SELECT d.code, d.name, COUNT(n.id) AS notes_count, COALESCE(SUM(n.download_count), 0) AS downloads_count
       FROM departments d
       LEFT JOIN notes n ON n.department_id = d.id
       GROUP BY d.id, d.code, d.name
-      ORDER BY notesCount DESC
+      ORDER BY notes_count DESC
     `);
 
-    const byCategory = await db.query(`
-      SELECT c.name, c.slug, COUNT(n.id) AS notesCount
+    const byCategoryRaw = await db.query(`
+      SELECT c.name, c.slug, COUNT(n.id) AS notes_count
       FROM categories c
       LEFT JOIN notes n ON n.category_id = c.id
       GROUP BY c.id, c.name, c.slug
-      ORDER BY notesCount DESC
+      ORDER BY notes_count DESC
     `);
 
     const topNotes = await db.query(`
@@ -49,17 +49,30 @@ async function getAnalytics(_req, res) {
       LIMIT 5
     `);
 
+    const byDepartment = byDepartmentRaw.map((row) => ({
+      code: row.code,
+      name: row.name,
+      notesCount: Number(row.notes_count ?? row.notesCount ?? row.notescount ?? 0),
+      downloadsCount: Number(row.downloads_count ?? row.downloadsCount ?? row.downloadscount ?? 0),
+    }));
+
+    const byCategory = byCategoryRaw.map((row) => ({
+      name: row.name,
+      slug: row.slug,
+      notesCount: Number(row.notes_count ?? row.notesCount ?? row.notescount ?? 0),
+    }));
+
     return res.json({
       summary: {
-        totalStudents: Number(summary?.totalStudents || 0),
-        activeStudents: Number(summary?.activeStudents || 0),
-        totalNotes: Number(summary?.totalNotes || 0),
-        approvedNotes: Number(summary?.approvedNotes || 0),
-        pendingNotes: Number(summary?.pendingNotes || 0),
-        rejectedNotes: Number(summary?.rejectedNotes || 0),
-        totalDownloads: Number(summary?.totalDownloads || 0),
-        totalReviews: Number(summary?.totalReviews || 0),
-        openReports: Number(summary?.openReports || 0),
+        totalStudents: Number(summary?.total_students ?? summary?.totalStudents ?? 0),
+        activeStudents: Number(summary?.active_students ?? summary?.activeStudents ?? 0),
+        totalNotes: Number(summary?.total_notes ?? summary?.totalNotes ?? 0),
+        approvedNotes: Number(summary?.approved_notes ?? summary?.approvedNotes ?? 0),
+        pendingNotes: Number(summary?.pending_notes ?? summary?.pendingNotes ?? 0),
+        rejectedNotes: Number(summary?.rejected_notes ?? summary?.rejectedNotes ?? 0),
+        totalDownloads: Number(summary?.total_downloads ?? summary?.totalDownloads ?? 0),
+        totalReviews: Number(summary?.total_reviews ?? summary?.totalReviews ?? 0),
+        openReports: Number(summary?.open_reports ?? summary?.openReports ?? 0),
       },
       byDepartment,
       byCategory,

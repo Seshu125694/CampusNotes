@@ -61,10 +61,12 @@ export default function AdminPage() {
       setAuditLogs(auditRes.logs || []);
       setStandingList(standingRes.students || []);
       if (standingRes.maintenance) setMaintenance(standingRes.maintenance);
+    } catch (err) {
+      showToast(err.message || 'Could not load admin dashboard data', 'error');
     } finally {
       setLoading(false);
     }
-  }, [isAdmin]);
+  }, [isAdmin, showToast]);
 
   useEffect(() => {
     loadAdminData();
@@ -82,35 +84,55 @@ export default function AdminPage() {
   }
 
   const handleApprove = async (id) => {
-    await api.patch(`/admin/notes/${id}/approve`, {});
-    showToast('Note approved and published.');
-    await loadAdminData();
+    try {
+      await api.patch(`/admin/notes/${id}/approve`, {});
+      showToast('Note approved and published.');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to approve note', 'error');
+    }
   };
 
   const handleReject = async (id) => {
     const reason = window.prompt('Reason for rejection:', 'Incomplete unit coverage or illegible scan');
     if (reason === null) return;
-    await api.patch(`/admin/notes/${id}/reject`, { reason });
-    showToast('Note marked as rejected.', 'info');
-    await loadAdminData();
+    try {
+      await api.patch(`/admin/notes/${id}/reject`, { reason });
+      showToast('Note marked as rejected.', 'info');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to reject note', 'error');
+    }
   };
 
   const handleDeleteNote = async (id) => {
-    await api.delete(`/admin/notes/${id}`);
-    showToast('Note permanently removed.');
-    await loadAdminData();
+    try {
+      await api.delete(`/admin/notes/${id}`);
+      showToast('Note permanently removed.');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to remove note', 'error');
+    }
   };
 
   const handleToggleStudent = async (id) => {
-    await api.patch(`/admin/students/${id}/toggle`, {});
-    showToast('Student account status updated.');
-    await loadAdminData();
+    try {
+      await api.patch(`/admin/students/${id}/toggle`, {});
+      showToast('Student account status updated.');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to update student account', 'error');
+    }
   };
 
   const handleResolveReport = async (id, status) => {
-    await api.patch(`/admin/reports/${id}`, { status });
-    showToast(`Report ${status}.`);
-    await loadAdminData();
+    try {
+      await api.patch(`/admin/reports/${id}`, { status });
+      showToast(`Report ${status}.`);
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to resolve report', 'error');
+    }
   };
 
   const handleReward = async (studentId) => {

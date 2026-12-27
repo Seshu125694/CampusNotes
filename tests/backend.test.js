@@ -860,6 +860,10 @@ test('Payment-before-registration, duplicate protection, and unpaid ₹499 hold 
     [meera.user.id]
   );
   await db.execute(
+    `DELETE FROM notifications WHERE student_id = ? AND title = 'Payment Required: Plan On Hold'`,
+    [meera.user.id]
+  );
+  await db.execute(
     `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
      VALUES (?, 'student', 'campus', 'monthly', 'active', 499)`,
     [meera.user.id]
