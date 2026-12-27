@@ -96,23 +96,24 @@ export default function PlansPage() {
   }, [loadPayments]);
 
   const handleSelectPlan = async (planCode) => {
-    if (!user) {
-      navigate('/auth?mode=register');
-      return;
-    }
-
     setUpdatingCode(planCode);
     try {
-      // Free Starter switches directly with no payment charge
+      // Free Starter needs no payment
       if (planCode === 'free') {
+        if (!user) {
+          navigate('/auth?mode=register&plan=free');
+          return;
+        }
         const res = await api.post('/auth/subscription', { planCode: 'free', billingCycle });
         await refreshSubscription();
         showToast(res.message || 'Switched to Free Starter plan.');
         return;
       }
 
-      // Create Razorpay Order for paid plans (Pro Student / Campus Plus)
-      const order = await api.post('/auth/razorpay/order', { planCode, billingCycle });
+      // Paid plans: Guest checkout (payment BEFORE account creation) vs Existing Student checkout
+      const orderEndpoint = user ? '/auth/razorpay/order' : '/auth/razorpay/guest-order';
+      const verifyEndpoint = user ? '/auth/razorpay/verify' : '/auth/razorpay/guest-verify';
+      const order = await api.post(orderEndpoint, { planCode, billingCycle });
 
       if (order.mode === 'live' && order.keyId) {
         const loaded = await loadRazorpayScript();
@@ -127,18 +128,36 @@ export default function PlansPage() {
           name: 'CampusNotes',
           description: `${order.planName} (${order.billingCycle})`,
           order_id: order.orderId,
-          prefill: {
-            name: user.fullName || '',
-            email: user.email || '',
-          },
+          prefill: user
+            ? { name: user.fullName || '', email: user.email || '' }
+            : undefined,
           theme: { color: '#4F46E5' },
           handler: async (response) => {
             try {
-              const verifyRes = await api.post('/auth/razorpay/verify', {
+              const verifyRes = await api.post(verifyEndpoint, {
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
               });
+              if (!user) {
+                const payload = {
+                  planCode: verifyRes.planCode,
+                  billingCycle: verifyRes.billingCycle,
+                  paymentOrderId: verifyRes.paymentOrderId,
+                  paymentToken: verifyRes.paymentToken,
+                  amountInr: verifyRes.amountInr,
+                };
+                sessionStorage.setItem('campusnotes_verified_payment', JSON.stringify(payload));
+                showToast('Payment verified! Now create your student account.');
+                navigate(
+                  `/auth?mode=register&plan=${encodeURIComponent(payload.planCode)}&cycle=${encodeURIComponent(
+                    payload.billingCycle
+                  )}&paymentOrderId=${encodeURIComponent(payload.paymentOrderId)}&paymentToken=${encodeURIComponent(
+                    payload.paymentToken
+                  )}`
+                );
+                return;
+              }
               await refreshSubscription();
               await loadPayments();
               showToast(verifyRes.message || 'Razorpay payment verified!');
@@ -156,8 +175,8 @@ export default function PlansPage() {
         return;
       }
 
-      // Open interactive Razorpay Test Checkout preview modal when keys aren't set yet
-      setSandboxOrder(order);
+      // Open interactive Razorpay Test Checkout modal when live keys aren't configured yet
+      setSandboxOrder({ ...order, isGuest: !user });
     } catch (err) {
       showToast(err.message || 'Could not start Razorpay checkout', 'error');
     } finally {
@@ -169,10 +188,33 @@ export default function PlansPage() {
     if (!sandboxOrder) return;
     setVerifyingSandbox(true);
     try {
-      const verifyRes = await api.post('/auth/razorpay/verify', {
+      const verifyEndpoint = sandboxOrder.isGuest ? '/auth/razorpay/guest-verify' : '/auth/razorpay/verify';
+      const verifyRes = await api.post(verifyEndpoint, {
         razorpay_order_id: sandboxOrder.orderId,
         sandboxApprove: true,
       });
+
+      if (sandboxOrder.isGuest) {
+        const payload = {
+          planCode: verifyRes.planCode,
+          billingCycle: verifyRes.billingCycle,
+          paymentOrderId: verifyRes.paymentOrderId,
+          paymentToken: verifyRes.paymentToken,
+          amountInr: verifyRes.amountInr,
+        };
+        sessionStorage.setItem('campusnotes_verified_payment', JSON.stringify(payload));
+        showToast('Payment verified! Now complete your account registration.');
+        setSandboxOrder(null);
+        navigate(
+          `/auth?mode=register&plan=${encodeURIComponent(payload.planCode)}&cycle=${encodeURIComponent(
+            payload.billingCycle
+          )}&paymentOrderId=${encodeURIComponent(payload.paymentOrderId)}&paymentToken=${encodeURIComponent(
+            payload.paymentToken
+          )}`
+        );
+        return;
+      }
+
       await refreshSubscription();
       await loadPayments();
       showToast(verifyRes.message || 'Payment verified & subscription activated!');
@@ -186,6 +228,7 @@ export default function PlansPage() {
 
   const activeCode = subscription?.planCode || 'free';
   const activeCycle = subscription?.billingCycle || 'monthly';
+  const isOnHold = Boolean(user && subscription?.onHold);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
@@ -233,6 +276,29 @@ export default function PlansPage() {
         </div>
       </div>
 
+      {/* Payment Hold Banner (Step 3) */}
+      {isOnHold && (
+        <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+          <div>
+            <p className="text-sm font-extrabold text-amber-900">
+              ⚠️ Payment Required — Your {subscription.planName} Plan Is On Hold
+            </p>
+            <p className="text-xs text-amber-800 mt-1 leading-relaxed">
+              No verified Razorpay payment was found for your upgraded plan. Complete the ₹
+              {Number(subscription.requiredAmountInr || 499).toLocaleString('en-IN')} payment below to restore full access.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleSelectPlan(subscription.planCode)}
+            className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <CreditCard className="w-4 h-4" />
+            Pay ₹{Number(subscription.requiredAmountInr || 499).toLocaleString('en-IN')} Now
+          </button>
+        </div>
+      )}
+
       {/* Pricing Cards */}
       {loading ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -247,6 +313,7 @@ export default function PlansPage() {
             const style = PLAN_STYLES[plan.code] || PLAN_STYLES.free;
             const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
             const isCurrent = Boolean(user && activeCode === plan.code && activeCycle === billingCycle);
+            const isVerifiedCurrent = isCurrent && (plan.code === 'free' || Boolean(subscription?.paymentVerified && !subscription?.onHold));
             const isPaid = plan.code !== 'free';
 
             return (
@@ -261,7 +328,13 @@ export default function PlansPage() {
                       <Icon className="w-5 h-5" />
                     </div>
                     <span className={`text-[11px] font-extrabold px-3 py-1 rounded-full ${style.badge}`}>
-                      {isCurrent ? '✓ Current Plan' : plan.badge}
+                      {isVerifiedCurrent
+                        ? isPaid
+                          ? '✓ Paid & Active'
+                          : '✓ Current Plan'
+                        : isCurrent && subscription?.onHold
+                        ? '⚠ Payment On Hold'
+                        : plan.badge}
                     </span>
                   </div>
 
@@ -295,17 +368,22 @@ export default function PlansPage() {
 
                   <button
                     type="button"
-                    disabled={isCurrent || updatingCode === plan.code}
+                    disabled={isVerifiedCurrent || updatingCode === plan.code}
                     onClick={() => handleSelectPlan(plan.code)}
                     className={`mt-7 w-full py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-60 ${style.btn}`}
                   >
-                    {isCurrent ? (
-                      'Active on Your Account'
+                    {isVerifiedCurrent ? (
+                      isPaid ? 'Already Paid & Verified' : 'Active on Your Account'
                     ) : updatingCode === plan.code ? (
                       'Opening Razorpay…'
+                    ) : isCurrent && subscription?.onHold ? (
+                      <>
+                        <CreditCard className="w-4 h-4" />
+                        Complete ₹{price.toLocaleString('en-IN')} Payment
+                      </>
                     ) : !user ? (
                       <>
-                        {isPaid ? `Join & Pay — ${plan.name}` : `Join Now — ${plan.name}`}
+                        {isPaid ? `Pay ₹${price.toLocaleString('en-IN')} First, Then Join` : `Join Now — ${plan.name}`}
                         <ArrowRight className="w-4 h-4" />
                       </>
                     ) : isPaid ? (

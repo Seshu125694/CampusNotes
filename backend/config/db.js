@@ -406,6 +406,9 @@ function createSqliteSchema(db) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
       user_role TEXT NOT NULL,
+      guest_email TEXT,
+      registration_token TEXT,
+      registration_used INTEGER NOT NULL DEFAULT 0,
       plan_code TEXT NOT NULL,
       billing_cycle TEXT NOT NULL,
       amount_inr INTEGER NOT NULL,
@@ -424,6 +427,16 @@ function createSqliteSchema(db) {
   const noteCols = db.prepare('PRAGMA table_info(notes)').all();
   if (!noteCols.some((c) => c.name === 'file_hash')) {
     db.exec('ALTER TABLE notes ADD COLUMN file_hash TEXT;');
+  }
+  const paymentCols = db.prepare('PRAGMA table_info(payment_orders)').all();
+  if (!paymentCols.some((c) => c.name === 'guest_email')) {
+    db.exec('ALTER TABLE payment_orders ADD COLUMN guest_email TEXT;');
+  }
+  if (!paymentCols.some((c) => c.name === 'registration_token')) {
+    db.exec('ALTER TABLE payment_orders ADD COLUMN registration_token TEXT;');
+  }
+  if (!paymentCols.some((c) => c.name === 'registration_used')) {
+    db.exec('ALTER TABLE payment_orders ADD COLUMN registration_used INTEGER NOT NULL DEFAULT 0;');
   }
 }
 

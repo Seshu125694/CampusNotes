@@ -242,6 +242,9 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL,
   user_role VARCHAR(40) NOT NULL,
+  guest_email VARCHAR(160),
+  registration_token VARCHAR(120),
+  registration_used INTEGER NOT NULL DEFAULT 0,
   plan_code VARCHAR(30) NOT NULL,
   billing_cycle VARCHAR(20) NOT NULL,
   amount_inr INTEGER NOT NULL,
@@ -275,6 +278,9 @@ CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, us
 -- Safe schema evolution for pre-existing PostgreSQL tables
 ALTER TABLE notes ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS guest_email VARCHAR(160);
+ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS registration_token VARCHAR(120);
+ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS registration_used INTEGER NOT NULL DEFAULT 0;
 
 -- Auto-updating updated_at PL/pgSQL Trigger
 CREATE OR REPLACE FUNCTION set_updated_at()

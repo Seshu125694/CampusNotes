@@ -29,6 +29,8 @@ router.delete('/security-pass', requireAuth, authController.disableSecurityPass)
 router.get('/plans', authController.listPlans);
 router.get('/subscription', requireAuth, authController.getSubscription);
 router.post('/subscription', requireAuth, authController.updateSubscription);
+router.post('/razorpay/guest-order', authLimiter, authController.createGuestRazorpayOrder);
+router.post('/razorpay/guest-verify', authLimiter, authController.verifyGuestRazorpayPayment);
 router.post('/razorpay/order', requireAuth, authController.createRazorpayOrder);
 router.post('/razorpay/verify', requireAuth, authController.verifyRazorpayPayment);
 router.get('/payments', requireAuth, authController.listPayments);

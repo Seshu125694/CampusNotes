@@ -66,10 +66,40 @@ export default function AuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [mode, setMode] = useState(searchParams.get('mode') === 'register' ? 'register' : 'login');
+  const [verifiedPayment, setVerifiedPayment] = useState(() => {
+    const qOrderId = searchParams.get('paymentOrderId');
+    const qToken = searchParams.get('paymentToken');
+    const qPlan = searchParams.get('plan');
+    const qCycle = searchParams.get('cycle') || 'monthly';
+    if (qOrderId && qToken && qPlan && qPlan !== 'free') {
+      return { planCode: qPlan, billingCycle: qCycle, paymentOrderId: qOrderId, paymentToken: qToken };
+    }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('campusnotes_verified_payment') || 'null');
+      if (saved?.paymentOrderId && saved?.paymentToken && saved?.planCode && saved.planCode !== 'free') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
 
   useEffect(() => {
     const paramMode = searchParams.get('mode');
     setMode(paramMode === 'register' ? 'register' : 'login');
+    const qOrderId = searchParams.get('paymentOrderId');
+    const qToken = searchParams.get('paymentToken');
+    const qPlan = searchParams.get('plan');
+    const qCycle = searchParams.get('cycle') || 'monthly';
+    if (qOrderId && qToken && qPlan && qPlan !== 'free') {
+      setVerifiedPayment({
+        planCode: qPlan,
+        billingCycle: qCycle,
+        paymentOrderId: qOrderId,
+        paymentToken: qToken,
+      });
+    }
     setError('');
   }, [searchParams]);
 
@@ -177,8 +207,18 @@ export default function AuthPage() {
           fullName: form.fullName.trim(),
           email: form.email.trim(),
           rollNumber: form.rollNumber.trim(),
+          planCode: verifiedPayment?.planCode || 'free',
+          billingCycle: verifiedPayment?.billingCycle || 'monthly',
+          paymentOrderId: verifiedPayment?.paymentOrderId,
+          paymentToken: verifiedPayment?.paymentToken,
         });
-        showToast(`Welcome to CampusNotes, ${user.fullName}! Free Starter plan activated.`);
+        sessionStorage.removeItem('campusnotes_verified_payment');
+        setVerifiedPayment(null);
+        showToast(
+          verifiedPayment
+            ? `Welcome, ${user.fullName}! Your paid ${verifiedPayment.planCode.toUpperCase()} plan is active.`
+            : `Welcome to CampusNotes, ${user.fullName}! Free Starter plan activated.`
+        );
         navigate('/dashboard');
       }
     } catch (err) {
@@ -367,13 +407,22 @@ export default function AuthPage() {
 
           {isRegister && (
             <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                Included: <strong>Free Starter</strong> (₹0/mo)
-              </span>
-              <Link to="/plans" className="font-bold text-emerald-700 hover:underline shrink-0">
-                View Pro Plans
-              </Link>
+              {verifiedPayment ? (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  Razorpay Verified: <strong className="uppercase">{verifiedPayment.planCode}</strong> ({verifiedPayment.billingCycle})
+                </span>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    Included: <strong>Free Starter</strong> (₹0/mo)
+                  </span>
+                  <Link to="/plans" className="font-bold text-emerald-700 hover:underline shrink-0">
+                    Pay for Pro/Campus First
+                  </Link>
+                </>
+              )}
             </div>
           )}
 

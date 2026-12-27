@@ -226,6 +226,26 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {subscription?.onHold && (
+        <div className="mb-6 bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-fade-up">
+          <div>
+            <p className="text-sm font-extrabold text-amber-900">
+              ⚠️ Payment Required: Your {subscription.planName} Plan Is On Hold
+            </p>
+            <p className="text-xs text-amber-800 mt-1">
+              We found no verified Razorpay transaction for your upgraded account. Complete your ₹
+              {Number(subscription.requiredAmountInr || 499).toLocaleString('en-IN')} payment to restore full access.
+            </p>
+          </div>
+          <Link
+            to="/plans"
+            className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 text-center"
+          >
+            Pay ₹{Number(subscription.requiredAmountInr || 499).toLocaleString('en-IN')} with Razorpay →
+          </Link>
+        </div>
+      )}
+
       <div className="bg-gradient-to-r from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-6 sm:p-7 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-lg shadow-indigo-900/15 animate-fade-up">
         <div className="flex items-center gap-4">
           <div
@@ -241,7 +261,9 @@ export default function DashboardPage() {
               </h1>
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
-                  subscription?.planCode === 'campus'
+                  subscription?.onHold
+                    ? 'bg-amber-500/25 border-amber-300 text-amber-100'
+                    : subscription?.planCode === 'campus'
                     ? 'bg-amber-400/20 border-amber-300/60 text-amber-200'
                     : subscription?.planCode === 'pro'
                     ? 'bg-emerald-400/20 border-emerald-300/60 text-emerald-200'
@@ -249,7 +271,9 @@ export default function DashboardPage() {
                 }`}
               >
                 <Crown className="w-3 h-3" />
-                {(subscription?.planCode || 'free').toUpperCase()}
+                {subscription?.onHold
+                  ? `${subscription.planCode.toUpperCase()} — ON HOLD`
+                  : (subscription?.planCode || 'free').toUpperCase()}
               </span>
             </div>
             <p className="text-xs text-indigo-100 mt-0.5">

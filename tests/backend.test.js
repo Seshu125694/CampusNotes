@@ -568,7 +568,11 @@ test('Plans catalog and student subscription switching persist cleanly', async (
     }),
   });
   assert.equal(loginRes.status, 200);
-  const { token } = await loginRes.json();
+  const { token, user } = await loginRes.json();
+
+  // Ensure clean unpaid baseline for demo student in this test
+  await db.execute("DELETE FROM payment_orders WHERE user_id = ? AND user_role = 'student'", [user.id]);
+  await db.execute("DELETE FROM user_subscriptions WHERE user_id = ? AND user_role = 'student'", [user.id]);
 
   const currentRes = await fetch(`${baseUrl}/api/auth/subscription`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -585,19 +589,8 @@ test('Plans catalog and student subscription switching persist cleanly', async (
     },
     body: JSON.stringify({ planCode: 'pro', billingCycle: 'yearly' }),
   });
-  assert.equal(upgradeRes.status, 200);
-  const upgraded = await upgradeRes.json();
-  assert.equal(upgraded.subscription.planCode, 'pro');
-  assert.equal(upgraded.subscription.billingCycle, 'yearly');
-  assert.equal(upgraded.subscription.priceInr, 1199);
-
-  const verifyRes = await fetch(`${baseUrl}/api/auth/subscription`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  assert.equal(verifyRes.status, 200);
-  const verified = await verifyRes.json();
-  assert.equal(verified.subscription.planCode, 'pro');
-  assert.equal(verified.subscription.billingCycle, 'yearly');
+  // Direct unpaid upgrade must be blocked with 402 Payment Required
+  assert.equal(upgradeRes.status, 402);
 
   const resetRes = await fetch(`${baseUrl}/api/auth/subscription`, {
     method: 'POST',
@@ -705,7 +698,11 @@ test('Razorpay order creation, verification, payment history, and subscription a
     }),
   });
   assert.equal(loginRes.status, 200);
-  const { token } = await loginRes.json();
+  const { token, user } = await loginRes.json();
+
+  // Clean prior orders so this test runs from an unpaid baseline
+  await db.execute("DELETE FROM payment_orders WHERE user_id = ? AND user_role = 'student'", [user.id]);
+  await db.execute("DELETE FROM user_subscriptions WHERE user_id = ? AND user_role = 'student'", [user.id]);
 
   // Free plan cannot create a Razorpay order
   const freeOrderRes = await fetch(`${baseUrl}/api/auth/razorpay/order`, {
@@ -758,6 +755,135 @@ test('Razorpay order creation, verification, payment history, and subscription a
   await fetch(`${baseUrl}/api/auth/subscription`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ planCode: 'free', billingCycle: 'monthly' }),
+  });
+});
+
+test('Payment-before-registration, duplicate protection, and unpaid ₹499 hold enforcement work', async () => {
+  const uniqueTag = `${Date.now()}`;
+  const guestEmail = `paidguest-${uniqueTag}@campusnotes.edu`;
+
+  // Step 1: Registering for paid ₹499 Campus Plus WITHOUT payment must return 402
+  const blockedReg = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Unpaid Guest',
+      email: guestEmail,
+      password: 'StrongPassword1',
+      planCode: 'campus',
+      billingCycle: 'monthly',
+    }),
+  });
+  assert.equal(blockedReg.status, 402);
+
+  // Guest creates Razorpay order for ₹499 Campus Plus (monthly)
+  const guestOrderRes = await fetch(`${baseUrl}/api/auth/razorpay/guest-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planCode: 'campus', billingCycle: 'monthly', email: guestEmail }),
+  });
+  assert.equal(guestOrderRes.status, 201);
+  const guestOrder = await guestOrderRes.json();
+  assert.equal(guestOrder.amountInr, 499);
+
+  // Verify guest Razorpay payment
+  const guestVerifyRes = await fetch(`${baseUrl}/api/auth/razorpay/guest-verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ razorpay_order_id: guestOrder.orderId, sandboxApprove: true }),
+  });
+  assert.equal(guestVerifyRes.status, 200);
+  const guestVerified = await guestVerifyRes.json();
+  assert.equal(guestVerified.verified, true);
+  assert.ok(guestVerified.paymentToken);
+
+  // Now register succeeds & activates verified ₹499 Campus Plus
+  const paidReg = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Paid Guest',
+      email: guestEmail,
+      password: 'StrongPassword1',
+      planCode: 'campus',
+      billingCycle: 'monthly',
+      paymentOrderId: guestVerified.paymentOrderId,
+      paymentToken: guestVerified.paymentToken,
+    }),
+  });
+  assert.equal(paidReg.status, 201);
+  const paidUser = await paidReg.json();
+  assert.equal(paidUser.subscription.planCode, 'campus');
+  assert.equal(paidUser.subscription.paymentVerified, true);
+
+  // Reusing the same payment token for a second account must fail (409)
+  const reuseReg = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Second Account',
+      email: `reuse-${uniqueTag}@campusnotes.edu`,
+      password: 'StrongPassword1',
+      planCode: 'campus',
+      billingCycle: 'monthly',
+      paymentOrderId: guestVerified.paymentOrderId,
+      paymentToken: guestVerified.paymentToken,
+    }),
+  });
+  assert.equal(reuseReg.status, 409);
+
+  // Step 4: Paid student trying to pay again for the same active plan/cycle gets 409
+  const dupPayRes = await fetch(`${baseUrl}/api/auth/razorpay/order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${paidUser.token}` },
+    body: JSON.stringify({ planCode: 'campus', billingCycle: 'monthly' }),
+  });
+  assert.equal(dupPayRes.status, 409);
+
+  // Step 3: Unpaid existing ₹499 upgraded student is placed on hold & notified
+  const unpaidLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'meera@campusnotes.edu', password: 'Student@123', role: 'student' }),
+  });
+  assert.equal(unpaidLogin.status, 200);
+  const meera = await unpaidLogin.json();
+
+  // Simulate legacy unpaid ₹499 upgrade directly in DB
+  await db.execute(
+    `DELETE FROM user_subscriptions WHERE user_id = ? AND user_role = 'student'`,
+    [meera.user.id]
+  );
+  await db.execute(
+    `DELETE FROM payment_orders WHERE user_id = ? AND user_role = 'student'`,
+    [meera.user.id]
+  );
+  await db.execute(
+    `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
+     VALUES (?, 'student', 'campus', 'monthly', 'active', 499)`,
+    [meera.user.id]
+  );
+
+  const subRes = await fetch(`${baseUrl}/api/auth/subscription`, {
+    headers: { Authorization: `Bearer ${meera.token}` },
+  });
+  assert.equal(subRes.status, 200);
+  const subData = await subRes.json();
+  assert.equal(subData.subscription.status, 'payment_hold');
+  assert.equal(subData.subscription.onHold, true);
+  assert.equal(subData.subscription.paymentVerified, false);
+
+  const notifRes = await fetch(`${baseUrl}/api/auth/notifications`, {
+    headers: { Authorization: `Bearer ${meera.token}` },
+  });
+  const notifData = await notifRes.json();
+  assert.ok(notifData.notifications.some((n) => /Payment Required: Plan On Hold/i.test(n.title)));
+
+  // Cleanup Meera back to free
+  await fetch(`${baseUrl}/api/auth/subscription`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${meera.token}` },
     body: JSON.stringify({ planCode: 'free', billingCycle: 'monthly' }),
   });
 });

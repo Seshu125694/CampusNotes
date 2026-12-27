@@ -59,10 +59,25 @@ function sanitizeStudent(row) {
 
 async function register(req, res) {
   try {
-    const { fullName, email, password, rollNumber, departmentId, semesterId, bio } = req.body || {};
+    const {
+      fullName,
+      email,
+      password,
+      rollNumber,
+      departmentId,
+      semesterId,
+      bio,
+      planCode = 'free',
+      billingCycle = 'monthly',
+      paymentOrderId,
+      paymentToken,
+    } = req.body || {};
 
     const cleanName = sanitizeText(fullName, 120);
     const normalizedEmail = String(email || '').trim().toLowerCase();
+    const requestedPlanCode = String(planCode || 'free').toLowerCase();
+    const requestedPlan = PLAN_CATALOG.find((p) => p.code === requestedPlanCode);
+    const requestedCycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
 
     if (!cleanName || !normalizedEmail || !password) {
       return res.status(400).json({ error: 'Full name, email, and password are required' });
@@ -70,10 +85,50 @@ async function register(req, res) {
     if (!isValidEmail(normalizedEmail)) {
       return res.status(400).json({ error: 'Please enter a valid college email address' });
     }
+    if (!requestedPlan) {
+      return res.status(400).json({ error: 'Invalid plan selected. Choose free, pro, or campus.' });
+    }
 
     const pwError = validatePasswordStrength(password);
     if (pwError) {
       return res.status(400).json({ error: pwError });
+    }
+
+    // Step 1: Paid plans require verified Razorpay payment BEFORE account creation
+    let verifiedGuestOrder = null;
+    if (requestedPlan.code !== 'free') {
+      if (!paymentOrderId || !paymentToken) {
+        return res.status(402).json({
+          error: `Razorpay payment verification is required before creating a ${requestedPlan.name} account.`,
+          code: 'PAYMENT_REQUIRED',
+        });
+      }
+      verifiedGuestOrder = await db.queryOne(
+        'SELECT * FROM payment_orders WHERE razorpay_order_id = ? AND registration_token = ?',
+        [String(paymentOrderId), String(paymentToken)]
+      );
+      if (!verifiedGuestOrder || verifiedGuestOrder.status !== 'paid') {
+        return res.status(402).json({
+          error: 'Payment has not been verified yet. Please complete Razorpay checkout first.',
+          code: 'PAYMENT_NOT_VERIFIED',
+        });
+      }
+      if (Number(verifiedGuestOrder.registration_used) === 1 || Number(verifiedGuestOrder.user_id) > 0) {
+        return res.status(409).json({
+          error: 'This payment order has already been used to activate an account.',
+          code: 'PAYMENT_ALREADY_USED',
+        });
+      }
+      if (verifiedGuestOrder.plan_code !== requestedPlan.code) {
+        return res.status(400).json({
+          error: 'Verified payment plan does not match the selected plan.',
+        });
+      }
+      if (verifiedGuestOrder.guest_email && verifiedGuestOrder.guest_email.toLowerCase() !== normalizedEmail) {
+        return res.status(400).json({
+          error: `Please register with the same email used during Razorpay checkout (${verifiedGuestOrder.guest_email}).`,
+        });
+      }
     }
 
     const existing = await db.queryOne('SELECT id FROM students WHERE email = ?', [normalizedEmail]);
@@ -117,17 +172,32 @@ async function register(req, res) {
       [result.insertId]
     );
 
-    // Ensure every new account starts with an active Free Starter subscription row
-    const existingSub = await db.queryOne(
-      'SELECT id FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
-      [student.id, 'student']
-    );
-    if (!existingSub) {
+    if (verifiedGuestOrder) {
       await db.execute(
-        `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
-         VALUES (?, 'student', 'free', 'monthly', 'active', 0)`,
-        [student.id]
+        `UPDATE payment_orders
+         SET user_id = ?, user_role = 'student', registration_used = 1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [student.id, verifiedGuestOrder.id]
       );
+      await upsertUserSubscription(
+        student.id,
+        'student',
+        requestedPlan,
+        verifiedGuestOrder.billing_cycle || requestedCycle,
+        Number(verifiedGuestOrder.amount_inr)
+      );
+    } else {
+      const existingSub = await db.queryOne(
+        'SELECT id FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+        [student.id, 'student']
+      );
+      if (!existingSub) {
+        await db.execute(
+          `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
+           VALUES (?, 'student', 'free', 'monthly', 'active', 0)`,
+          [student.id]
+        );
+      }
     }
 
     const token = signToken({ id: student.id, email: student.email, role: 'student' });
@@ -138,13 +208,23 @@ async function register(req, res) {
       action: 'STUDENT_REGISTER',
       targetType: 'student',
       targetId: student.id,
-      details: `Registered student account (${cleanRoll || 'no roll'})`,
+      details: verifiedGuestOrder
+        ? `Registered paid ${requestedPlan.code.toUpperCase()} account (order=${verifiedGuestOrder.razorpay_order_id})`
+        : `Registered free student account (${cleanRoll || 'no roll'})`,
       ipAddress: req.ip,
     });
 
     return res.status(201).json({
       token,
       user: sanitizeStudent(student),
+      subscription: {
+        planCode: requestedPlan.code,
+        planName: requestedPlan.name,
+        billingCycle: verifiedGuestOrder ? verifiedGuestOrder.billing_cycle : 'monthly',
+        status: 'active',
+        paymentVerified: Boolean(verifiedGuestOrder),
+        priceInr: verifiedGuestOrder ? Number(verifiedGuestOrder.amount_inr) : 0,
+      },
     });
   } catch (err) {
     if (err?.code === '23505' || err?.code === 'ER_DUP_ENTRY' || /UNIQUE constraint/i.test(err?.message || '')) {
@@ -756,6 +836,282 @@ async function upsertUserSubscription(userId, userRole, plan, cycle, priceInr) {
   }
 }
 
+async function hasVerifiedPaymentForPlan(userId, userRole, planCode, billingCycle = null) {
+  if (!planCode || planCode === 'free') return true;
+  if (billingCycle) {
+    const row = await db.queryOne(
+      `SELECT id FROM payment_orders
+       WHERE user_id = ? AND user_role = ? AND plan_code = ? AND billing_cycle = ? AND status = 'paid'
+       ORDER BY id DESC LIMIT 1`,
+      [userId, userRole, planCode, billingCycle]
+    );
+    return Boolean(row);
+  }
+  const row = await db.queryOne(
+    `SELECT id FROM payment_orders
+     WHERE user_id = ? AND user_role = ? AND plan_code = ? AND status = 'paid'
+     ORDER BY id DESC LIMIT 1`,
+    [userId, userRole, planCode]
+  );
+  return Boolean(row);
+}
+
+async function ensureHoldNotification(studentId, planName, requiredAmountInr) {
+  const existing = await db.queryOne(
+    `SELECT id FROM notifications
+     WHERE student_id = ? AND title = ? AND is_read = 0 LIMIT 1`,
+    [studentId, 'Payment Required: Plan On Hold']
+  );
+  if (existing) return;
+  await db.execute(
+    `INSERT INTO notifications (student_id, title, message, type, is_read)
+     VALUES (?, ?, ?, 'system', 0)`,
+    [
+      studentId,
+      'Payment Required: Plan On Hold',
+      `Your ${planName} plan is currently on hold because no verified Razorpay payment was found. Please complete the ₹${requiredAmountInr} payment under Plans to restore full access.`,
+    ]
+  );
+}
+
+async function enforceUnpaidSubscriptionHolds() {
+  try {
+    const rows = await db.query(
+      `SELECT id, user_id, user_role, plan_code, billing_cycle, status, price_inr
+       FROM user_subscriptions
+       WHERE plan_code <> 'free'`
+    );
+    let heldCount = 0;
+    for (const row of rows) {
+      const paid = await hasVerifiedPaymentForPlan(row.user_id, row.user_role, row.plan_code);
+      if (!paid) {
+        if (row.status !== 'payment_hold') {
+          await db.execute(
+            `UPDATE user_subscriptions SET status = 'payment_hold', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+            [row.id]
+          );
+        }
+        if (row.user_role === 'student') {
+          const plan = PLAN_CATALOG.find((p) => p.code === row.plan_code) || PLAN_CATALOG[0];
+          const amount = Number(row.price_inr) || (row.billing_cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice);
+          await ensureHoldNotification(row.user_id, plan.name, amount);
+        }
+        heldCount += 1;
+      }
+    }
+    return heldCount;
+  } catch (err) {
+    console.error('enforceUnpaidSubscriptionHolds warning:', err.message);
+    return 0;
+  }
+}
+
+async function createRazorpayOrderRecord({ userId, userRole, guestEmail = null, plan, cycle, amountInr }) {
+  const amountPaise = amountInr * 100;
+  const receipt = `cn_${userId}_${Date.now()}`.slice(0, 40);
+  const registrationToken = userRole === 'guest' ? crypto.randomBytes(20).toString('hex') : null;
+
+  if (isRazorpayLive()) {
+    const authHeader = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
+    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${authHeader}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: amountPaise,
+        currency: 'INR',
+        receipt,
+        notes: {
+          userId: String(userId),
+          userRole,
+          email: guestEmail || '',
+          planCode: plan.code,
+          billingCycle: cycle,
+        },
+      }),
+    });
+    const orderData = await rzpRes.json().catch(() => null);
+    if (!rzpRes.ok || !orderData?.id) {
+      const error = new Error(
+        orderData?.error?.description || 'Could not create Razorpay order. Verify Razorpay API keys.'
+      );
+      error.statusCode = 502;
+      throw error;
+    }
+
+    await db.execute(
+      `INSERT INTO payment_orders (user_id, user_role, guest_email, registration_token, registration_used, plan_code, billing_cycle, amount_inr, currency, provider, mode, razorpay_order_id, status)
+       VALUES (?, ?, ?, ?, 0, ?, ?, ?, 'INR', 'razorpay', 'live', ?, 'created')`,
+      [userId, userRole, guestEmail, registrationToken, plan.code, cycle, amountInr, orderData.id]
+    );
+
+    return {
+      mode: 'live',
+      keyId: env.razorpayKeyId,
+      orderId: orderData.id,
+      amount: amountPaise,
+      amountInr,
+      currency: 'INR',
+      planCode: plan.code,
+      planName: plan.name,
+      billingCycle: cycle,
+      registrationToken,
+    };
+  }
+
+  const sandboxOrderId = `order_test_${crypto.randomBytes(6).toString('hex')}`;
+  await db.execute(
+    `INSERT INTO payment_orders (user_id, user_role, guest_email, registration_token, registration_used, plan_code, billing_cycle, amount_inr, currency, provider, mode, razorpay_order_id, status)
+     VALUES (?, ?, ?, ?, 0, ?, ?, ?, 'INR', 'razorpay', 'sandbox', ?, 'created')`,
+    [userId, userRole, guestEmail, registrationToken, plan.code, cycle, amountInr, sandboxOrderId]
+  );
+
+  return {
+    mode: 'sandbox',
+    keyId: null,
+    orderId: sandboxOrderId,
+    amount: amountPaise,
+    amountInr,
+    currency: 'INR',
+    planCode: plan.code,
+    planName: plan.name,
+    billingCycle: cycle,
+    registrationToken,
+    sandboxHint: 'Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Render env vars to process live Razorpay payments.',
+  };
+}
+
+async function createGuestRazorpayOrder(req, res) {
+  try {
+    const { planCode, billingCycle = 'monthly', email } = req.body || {};
+    const plan = PLAN_CATALOG.find((p) => p.code === String(planCode || '').toLowerCase());
+    if (!plan || plan.code === 'free') {
+      return res.status(400).json({ error: 'Select a paid plan (pro or campus) for Razorpay checkout.' });
+    }
+    const normalizedEmail = email ? String(email).trim().toLowerCase() : null;
+    if (normalizedEmail && !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid college email address.' });
+    }
+    if (normalizedEmail) {
+      const existingStudent = await db.queryOne('SELECT id FROM students WHERE email = ?', [normalizedEmail]);
+      if (existingStudent) {
+        return res.status(409).json({
+          error: 'An account with this email already exists. Please Sign In to manage or upgrade your plan.',
+        });
+      }
+    }
+
+    const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
+    const amountInr = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+    const order = await createRazorpayOrderRecord({
+      userId: 0,
+      userRole: 'guest',
+      guestEmail: normalizedEmail,
+      plan,
+      cycle,
+      amountInr,
+    });
+
+    return res.status(201).json(order);
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to initialize Razorpay order' });
+  }
+}
+
+async function verifyGuestRazorpayPayment(req, res) {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, sandboxApprove } = req.body || {};
+    if (!razorpay_order_id) {
+      return res.status(400).json({ error: 'razorpay_order_id is required' });
+    }
+
+    const order = await db.queryOne(
+      "SELECT * FROM payment_orders WHERE razorpay_order_id = ? AND user_role = 'guest'",
+      [String(razorpay_order_id)]
+    );
+    if (!order) {
+      return res.status(404).json({ error: 'Guest payment order not found' });
+    }
+
+    if (order.status === 'paid' && Number(order.registration_used) === 0) {
+      return res.json({
+        verified: true,
+        alreadyPaid: true,
+        paymentOrderId: order.razorpay_order_id,
+        paymentToken: order.registration_token,
+        planCode: order.plan_code,
+        billingCycle: order.billing_cycle,
+        amountInr: Number(order.amount_inr),
+        email: order.guest_email || '',
+        message: 'Payment already verified. Proceed to create your account.',
+      });
+    }
+    if (order.status === 'paid' && Number(order.registration_used) === 1) {
+      return res.status(409).json({ error: 'This payment has already been used to create an account.' });
+    }
+
+    let verifiedPaymentId = razorpay_payment_id ? String(razorpay_payment_id) : '';
+    let verifiedSignature = razorpay_signature ? String(razorpay_signature) : '';
+
+    if (order.mode === 'live') {
+      if (!verifiedPaymentId || !verifiedSignature || !isRazorpayLive()) {
+        return res.status(400).json({ error: 'Missing Razorpay payment ID or signature' });
+      }
+      const expected = crypto
+        .createHmac('sha256', env.razorpayKeySecret)
+        .update(`${order.razorpay_order_id}|${verifiedPaymentId}`)
+        .digest('hex');
+
+      const expectedBuf = Buffer.from(expected, 'utf8');
+      const givenBuf = Buffer.from(verifiedSignature, 'utf8');
+      if (expectedBuf.length !== givenBuf.length || !crypto.timingSafeEqual(expectedBuf, givenBuf)) {
+        await db.execute("UPDATE payment_orders SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ?", [
+          order.id,
+        ]);
+        return res.status(400).json({ error: 'Razorpay signature verification failed' });
+      }
+    } else {
+      if (!sandboxApprove) {
+        return res.status(400).json({ error: 'Sandbox payment was not approved' });
+      }
+      verifiedPaymentId = verifiedPaymentId || `pay_test_${crypto.randomBytes(6).toString('hex')}`;
+      verifiedSignature = 'sandbox_verified';
+    }
+
+    await db.execute(
+      `UPDATE payment_orders
+       SET status = 'paid', razorpay_payment_id = ?, razorpay_signature = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [verifiedPaymentId, verifiedSignature, order.id]
+    );
+
+    await logAudit({
+      actorEmail: order.guest_email || 'guest',
+      actorRole: 'guest',
+      action: 'RAZORPAY_GUEST_PAYMENT_VERIFIED',
+      details: `${order.plan_code.toUpperCase()} (${order.billing_cycle}, INR ${order.amount_inr}, ${order.mode}) order=${order.razorpay_order_id}`,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      verified: true,
+      mode: order.mode,
+      paymentId: verifiedPaymentId,
+      paymentOrderId: order.razorpay_order_id,
+      paymentToken: order.registration_token,
+      planCode: order.plan_code,
+      billingCycle: order.billing_cycle,
+      amountInr: Number(order.amount_inr),
+      email: order.guest_email || '',
+      message: 'Payment verified! Now complete your student registration to activate your account.',
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Guest payment verification failed' });
+  }
+}
+
 async function createRazorpayOrder(req, res) {
   try {
     const { planCode, billingCycle = 'monthly' } = req.body || {};
@@ -765,78 +1121,37 @@ async function createRazorpayOrder(req, res) {
     }
     const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
     const amountInr = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
-    const amountPaise = amountInr * 100;
-    const receipt = `cn_${req.user.id}_${Date.now()}`.slice(0, 40);
 
-    if (isRazorpayLive()) {
-      const authHeader = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
-      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${authHeader}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: amountPaise,
-          currency: 'INR',
-          receipt,
-          notes: {
-            userId: String(req.user.id),
-            userRole: req.user.role,
-            email: req.user.email,
-            planCode: plan.code,
-            billingCycle: cycle,
-          },
-        }),
-      });
-      const orderData = await rzpRes.json().catch(() => null);
-      if (!rzpRes.ok || !orderData?.id) {
-        return res.status(502).json({
-          error: orderData?.error?.description || 'Could not create Razorpay order. Verify Razorpay API keys.',
-        });
-      }
-
-      await db.execute(
-        `INSERT INTO payment_orders (user_id, user_role, plan_code, billing_cycle, amount_inr, currency, provider, mode, razorpay_order_id, status)
-         VALUES (?, ?, ?, ?, ?, 'INR', 'razorpay', 'live', ?, 'created')`,
-        [req.user.id, req.user.role, plan.code, cycle, amountInr, orderData.id]
-      );
-
-      return res.status(201).json({
-        mode: 'live',
-        keyId: env.razorpayKeyId,
-        orderId: orderData.id,
-        amount: amountPaise,
-        amountInr,
-        currency: 'INR',
-        planCode: plan.code,
-        planName: plan.name,
-        billingCycle: cycle,
+    // Step 4 & 5: Prevent duplicate payments if already paid & active for this plan/cycle
+    const alreadyPaid = await hasVerifiedPaymentForPlan(req.user.id, req.user.role, plan.code, cycle);
+    const currentSub = await db.queryOne(
+      'SELECT plan_code, billing_cycle, status FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+      [req.user.id, req.user.role]
+    );
+    if (
+      alreadyPaid &&
+      currentSub?.plan_code === plan.code &&
+      currentSub?.billing_cycle === cycle &&
+      currentSub?.status === 'active'
+    ) {
+      return res.status(409).json({
+        error: `You already have an active verified payment for ${plan.name} (${cycle}). No need to pay again.`,
+        code: 'ALREADY_PAID',
       });
     }
 
-    // Sandbox test order when RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are not yet configured
-    const sandboxOrderId = `order_test_${crypto.randomBytes(6).toString('hex')}`;
-    await db.execute(
-      `INSERT INTO payment_orders (user_id, user_role, plan_code, billing_cycle, amount_inr, currency, provider, mode, razorpay_order_id, status)
-       VALUES (?, ?, ?, ?, ?, 'INR', 'razorpay', 'sandbox', ?, 'created')`,
-      [req.user.id, req.user.role, plan.code, cycle, amountInr, sandboxOrderId]
-    );
-
-    return res.status(201).json({
-      mode: 'sandbox',
-      keyId: null,
-      orderId: sandboxOrderId,
-      amount: amountPaise,
+    const order = await createRazorpayOrderRecord({
+      userId: req.user.id,
+      userRole: req.user.role,
+      guestEmail: req.user.email,
+      plan,
+      cycle,
       amountInr,
-      currency: 'INR',
-      planCode: plan.code,
-      planName: plan.name,
-      billingCycle: cycle,
-      sandboxHint: 'Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Render env vars to process live Razorpay payments.',
     });
+
+    return res.status(201).json(order);
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Failed to initialize Razorpay order' });
+    return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to initialize Razorpay order' });
   }
 }
 
@@ -856,6 +1171,15 @@ async function verifyRazorpayPayment(req, res) {
     }
 
     const plan = PLAN_CATALOG.find((p) => p.code === order.plan_code) || PLAN_CATALOG[0];
+
+    // Prevent duplicate plan activation / double-verify
+    if (order.status === 'paid') {
+      return res.status(409).json({
+        error: 'This payment has already been verified and activated.',
+        code: 'ALREADY_VERIFIED',
+      });
+    }
+
     let verifiedPaymentId = razorpay_payment_id ? String(razorpay_payment_id) : '';
     let verifiedSignature = razorpay_signature ? String(razorpay_signature) : '';
 
@@ -894,6 +1218,14 @@ async function verifyRazorpayPayment(req, res) {
 
     await upsertUserSubscription(req.user.id, req.user.role, plan, order.billing_cycle, Number(order.amount_inr));
 
+    // Mark any payment-hold notifications as read after verified payment
+    if (req.user.role === 'student') {
+      await db.execute(
+        `UPDATE notifications SET is_read = 1 WHERE student_id = ? AND title = ?`,
+        [req.user.id, 'Payment Required: Plan On Hold']
+      );
+    }
+
     await logAudit({
       actorEmail: req.user.email,
       actorRole: req.user.role,
@@ -912,6 +1244,8 @@ async function verifyRazorpayPayment(req, res) {
         planName: plan.name,
         billingCycle: order.billing_cycle,
         status: 'active',
+        paymentVerified: true,
+        onHold: false,
         priceInr: Number(order.amount_inr),
       },
     });
@@ -939,17 +1273,51 @@ async function listPayments(req, res) {
 async function getSubscription(req, res) {
   try {
     const row = await db.queryOne(
-      'SELECT plan_code, billing_cycle, status, price_inr, started_at, updated_at FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+      'SELECT id, plan_code, billing_cycle, status, price_inr, started_at, updated_at FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
       [req.user.id, req.user.role]
     );
     const planCode = row?.plan_code || 'free';
     const plan = PLAN_CATALOG.find((p) => p.code === planCode) || PLAN_CATALOG[0];
+    const billingCycle = row?.billing_cycle || 'monthly';
+    const requiredAmountInr =
+      plan.code === 'free' ? 0 : billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+
+    let paymentVerified = true;
+    let status = row?.status || 'active';
+
+    if (plan.code !== 'free') {
+      paymentVerified = await hasVerifiedPaymentForPlan(req.user.id, req.user.role, plan.code);
+      if (!paymentVerified) {
+        status = 'payment_hold';
+        if (row && row.status !== 'payment_hold') {
+          await db.execute(
+            `UPDATE user_subscriptions SET status = 'payment_hold', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+            [row.id]
+          );
+        }
+        if (req.user.role === 'student') {
+          await ensureHoldNotification(req.user.id, plan.name, requiredAmountInr);
+        }
+      } else if (status === 'payment_hold') {
+        status = 'active';
+        if (row) {
+          await db.execute(
+            `UPDATE user_subscriptions SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+            [row.id]
+          );
+        }
+      }
+    }
+
     return res.json({
       subscription: {
         planCode: plan.code,
         planName: plan.name,
-        billingCycle: row?.billing_cycle || 'monthly',
-        status: row?.status || 'active',
+        billingCycle,
+        status,
+        paymentVerified,
+        onHold: status === 'payment_hold',
+        requiredAmountInr,
         priceInr: Number(row?.price_inr ?? 0),
         startedAt: row?.started_at || null,
         updatedAt: row?.updated_at || null,
@@ -970,25 +1338,19 @@ async function updateSubscription(req, res) {
     const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
     const priceInr = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
 
-    const existing = await db.queryOne(
-      'SELECT id FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
-      [req.user.id, req.user.role]
-    );
-
-    if (existing) {
-      await db.execute(
-        `UPDATE user_subscriptions
-         SET plan_code = ?, billing_cycle = ?, status = 'active', price_inr = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [plan.code, cycle, priceInr, existing.id]
-      );
-    } else {
-      await db.execute(
-        `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
-         VALUES (?, ?, ?, ?, 'active', ?)`,
-        [req.user.id, req.user.role, plan.code, cycle, priceInr]
-      );
+    // Paid plans must go through verified Razorpay Checkout (prevents unpaid upgrades!)
+    if (plan.code !== 'free') {
+      const alreadyPaid = await hasVerifiedPaymentForPlan(req.user.id, req.user.role, plan.code, cycle);
+      if (!alreadyPaid) {
+        return res.status(402).json({
+          error: `Verified Razorpay payment of ₹${priceInr} is required to activate ${plan.name} (${cycle}).`,
+          code: 'PAYMENT_REQUIRED',
+          requiredAmountInr: priceInr,
+        });
+      }
     }
+
+    await upsertUserSubscription(req.user.id, req.user.role, plan, cycle, priceInr);
 
     await logAudit({
       actorEmail: req.user.email,
@@ -1005,6 +1367,8 @@ async function updateSubscription(req, res) {
         planName: plan.name,
         billingCycle: cycle,
         status: 'active',
+        paymentVerified: true,
+        onHold: false,
         priceInr,
       },
     });
@@ -1136,5 +1500,8 @@ module.exports = {
   updateSubscription,
   createRazorpayOrder,
   verifyRazorpayPayment,
+  createGuestRazorpayOrder,
+  verifyGuestRazorpayPayment,
+  enforceUnpaidSubscriptionHolds,
   listPayments,
 };

@@ -7,6 +7,7 @@ const multer = require('multer');
 const db = require('./config/db');
 const { seedIfEmpty } = require('./services/seedService');
 const { validateStorageConfiguration } = require('./services/storageService');
+const { enforceUnpaidSubscriptionHolds } = require('./controllers/authController');
 const { apiLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/authRoutes');
 const notesRoutes = require('./routes/notesRoutes');
@@ -95,6 +96,7 @@ app.use((err, _req, res, _next) => {
 async function prepareApp() {
   validateStorageConfiguration();
   await seedIfEmpty();
+  await enforceUnpaidSubscriptionHolds();
   return app;
 }
 
