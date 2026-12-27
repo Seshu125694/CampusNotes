@@ -238,6 +238,24 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS payment_orders (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  user_role VARCHAR(40) NOT NULL,
+  plan_code VARCHAR(30) NOT NULL,
+  billing_cycle VARCHAR(20) NOT NULL,
+  amount_inr INTEGER NOT NULL,
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  provider VARCHAR(30) NOT NULL DEFAULT 'razorpay',
+  mode VARCHAR(20) NOT NULL DEFAULT 'live',
+  razorpay_order_id VARCHAR(120) NOT NULL UNIQUE,
+  razorpay_payment_id VARCHAR(120),
+  razorpay_signature VARCHAR(255),
+  status VARCHAR(20) NOT NULL DEFAULT 'created',
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Performance, Partial, Lower-Case Email, JSONB & Full-Text Search Indexes
 CREATE INDEX IF NOT EXISTS idx_students_email ON students(email);
 CREATE INDEX IF NOT EXISTS idx_students_email_lower ON students(LOWER(email));
@@ -252,6 +270,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_metadata_gin ON audit_logs USING GIN(m
 CREATE INDEX IF NOT EXISTS idx_discussions_note_id ON note_discussions(note_id);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_student ON bookmarks(student_id);
 CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(email);
+CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, user_role);
 
 -- Safe schema evolution for pre-existing PostgreSQL tables
 ALTER TABLE notes ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;

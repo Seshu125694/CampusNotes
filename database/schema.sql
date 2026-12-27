@@ -271,3 +271,21 @@ CREATE TABLE IF NOT EXISTS password_resets (
   used TINYINT(1) DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  user_role VARCHAR(40) NOT NULL,
+  plan_code VARCHAR(30) NOT NULL,
+  billing_cycle VARCHAR(20) NOT NULL,
+  amount_inr INT NOT NULL,
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  provider VARCHAR(30) NOT NULL DEFAULT 'razorpay',
+  mode VARCHAR(20) NOT NULL DEFAULT 'live',
+  razorpay_order_id VARCHAR(120) NOT NULL UNIQUE,
+  razorpay_payment_id VARCHAR(120),
+  razorpay_signature VARCHAR(255),
+  status VARCHAR(20) NOT NULL DEFAULT 'created',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);

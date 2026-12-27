@@ -401,6 +401,24 @@ function createSqliteSchema(db) {
       used INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS payment_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_role TEXT NOT NULL,
+      plan_code TEXT NOT NULL,
+      billing_cycle TEXT NOT NULL,
+      amount_inr INTEGER NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'INR',
+      provider TEXT NOT NULL DEFAULT 'razorpay',
+      mode TEXT NOT NULL DEFAULT 'live',
+      razorpay_order_id TEXT NOT NULL UNIQUE,
+      razorpay_payment_id TEXT,
+      razorpay_signature TEXT,
+      status TEXT NOT NULL DEFAULT 'created',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   const noteCols = db.prepare('PRAGMA table_info(notes)').all();

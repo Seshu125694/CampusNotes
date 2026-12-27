@@ -260,7 +260,9 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-1.5 mt-2.5 px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white transition-all active:scale-95"
             >
               <Crown className="w-3.5 h-3.5 text-amber-300" />
-              Manage Plan
+              {subscription?.planCode && subscription.planCode !== 'free'
+                ? 'Manage Plan & Receipts'
+                : 'Upgrade with Razorpay'}
             </Link>
           </div>
         </div>

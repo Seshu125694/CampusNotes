@@ -693,3 +693,71 @@ test('PostgreSQL placeholder converter and Join Now + Forgot/Reset Password flow
   });
   assert.equal(newLogin.status, 200);
 });
+
+test('Razorpay order creation, verification, payment history, and subscription activation work', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'aarav@campusnotes.edu',
+      password: 'Student@123',
+      role: 'student',
+    }),
+  });
+  assert.equal(loginRes.status, 200);
+  const { token } = await loginRes.json();
+
+  // Free plan cannot create a Razorpay order
+  const freeOrderRes = await fetch(`${baseUrl}/api/auth/razorpay/order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ planCode: 'free', billingCycle: 'monthly' }),
+  });
+  assert.equal(freeOrderRes.status, 400);
+
+  // Create Razorpay order for Pro Student (yearly)
+  const orderRes = await fetch(`${baseUrl}/api/auth/razorpay/order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ planCode: 'pro', billingCycle: 'yearly' }),
+  });
+  assert.equal(orderRes.status, 201);
+  const order = await orderRes.json();
+  assert.equal(order.amountInr, 1199);
+  assert.equal(order.amount, 119900);
+  assert.ok(order.orderId);
+
+  // Unapproved sandbox verification must fail
+  const badVerifyRes = await fetch(`${baseUrl}/api/auth/razorpay/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ razorpay_order_id: order.orderId, sandboxApprove: false }),
+  });
+  assert.equal(badVerifyRes.status, 400);
+
+  // Approved verification activates subscription & records paid order
+  const verifyRes = await fetch(`${baseUrl}/api/auth/razorpay/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ razorpay_order_id: order.orderId, sandboxApprove: true }),
+  });
+  assert.equal(verifyRes.status, 200);
+  const verified = await verifyRes.json();
+  assert.equal(verified.verified, true);
+  assert.equal(verified.subscription.planCode, 'pro');
+
+  // Verify payment history includes paid order
+  const historyRes = await fetch(`${baseUrl}/api/auth/payments`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(historyRes.status, 200);
+  const historyData = await historyRes.json();
+  assert.ok(historyData.payments.some((p) => p.razorpay_order_id === order.orderId && p.status === 'paid'));
+
+  // Reset demo student back to free plan
+  await fetch(`${baseUrl}/api/auth/subscription`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ planCode: 'free', billingCycle: 'monthly' }),
+  });
+});

@@ -44,6 +44,8 @@ const env = {
   dbSsl: process.env.DB_SSL === 'true' || (detectedClient === 'postgres' && !isLocalPg && process.env.DB_SSL !== 'false'),
   jwtSecret: process.env.JWT_SECRET || 'campusnotes_dev_secret_change_in_production',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   storageProvider: (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
   awsRegion: process.env.AWS_REGION || 'us-east-1',
   awsBucketName: process.env.AWS_BUCKET_NAME || '',

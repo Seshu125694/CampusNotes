@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const env = require('../config/env');
 const db = require('../config/db');
 const { signToken, revokeToken } = require('../middleware/auth');
 const { sanitizeText, isValidEmail, validatePasswordStrength } = require('../middleware/validate');
@@ -717,8 +718,222 @@ const PLAN_CATALOG = [
   },
 ];
 
+function isRazorpayLive() {
+  return Boolean(env.razorpayKeyId && env.razorpayKeySecret);
+}
+
 async function listPlans(_req, res) {
-  return res.json({ plans: PLAN_CATALOG, currency: 'INR' });
+  return res.json({
+    plans: PLAN_CATALOG,
+    currency: 'INR',
+    razorpay: {
+      enabled: true,
+      mode: isRazorpayLive() ? 'live' : 'sandbox',
+      keyId: isRazorpayLive() ? env.razorpayKeyId : null,
+    },
+  });
+}
+
+async function upsertUserSubscription(userId, userRole, plan, cycle, priceInr) {
+  const existing = await db.queryOne(
+    'SELECT id FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+    [userId, userRole]
+  );
+
+  if (existing) {
+    await db.execute(
+      `UPDATE user_subscriptions
+       SET plan_code = ?, billing_cycle = ?, status = 'active', price_inr = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [plan.code, cycle, priceInr, existing.id]
+    );
+  } else {
+    await db.execute(
+      `INSERT INTO user_subscriptions (user_id, user_role, plan_code, billing_cycle, status, price_inr)
+       VALUES (?, ?, ?, ?, 'active', ?)`,
+      [userId, userRole, plan.code, cycle, priceInr]
+    );
+  }
+}
+
+async function createRazorpayOrder(req, res) {
+  try {
+    const { planCode, billingCycle = 'monthly' } = req.body || {};
+    const plan = PLAN_CATALOG.find((p) => p.code === String(planCode || '').toLowerCase());
+    if (!plan || plan.code === 'free') {
+      return res.status(400).json({ error: 'Select a paid plan (pro or campus) for Razorpay checkout.' });
+    }
+    const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
+    const amountInr = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+    const amountPaise = amountInr * 100;
+    const receipt = `cn_${req.user.id}_${Date.now()}`.slice(0, 40);
+
+    if (isRazorpayLive()) {
+      const authHeader = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: 'INR',
+          receipt,
+          notes: {
+            userId: String(req.user.id),
+            userRole: req.user.role,
+            email: req.user.email,
+            planCode: plan.code,
+            billingCycle: cycle,
+          },
+        }),
+      });
+      const orderData = await rzpRes.json().catch(() => null);
+      if (!rzpRes.ok || !orderData?.id) {
+        return res.status(502).json({
+          error: orderData?.error?.description || 'Could not create Razorpay order. Verify Razorpay API keys.',
+        });
+      }
+
+      await db.execute(
+        `INSERT INTO payment_orders (user_id, user_role, plan_code, billing_cycle, amount_inr, currency, provider, mode, razorpay_order_id, status)
+         VALUES (?, ?, ?, ?, ?, 'INR', 'razorpay', 'live', ?, 'created')`,
+        [req.user.id, req.user.role, plan.code, cycle, amountInr, orderData.id]
+      );
+
+      return res.status(201).json({
+        mode: 'live',
+        keyId: env.razorpayKeyId,
+        orderId: orderData.id,
+        amount: amountPaise,
+        amountInr,
+        currency: 'INR',
+        planCode: plan.code,
+        planName: plan.name,
+        billingCycle: cycle,
+      });
+    }
+
+    // Sandbox test order when RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are not yet configured
+    const sandboxOrderId = `order_test_${crypto.randomBytes(6).toString('hex')}`;
+    await db.execute(
+      `INSERT INTO payment_orders (user_id, user_role, plan_code, billing_cycle, amount_inr, currency, provider, mode, razorpay_order_id, status)
+       VALUES (?, ?, ?, ?, ?, 'INR', 'razorpay', 'sandbox', ?, 'created')`,
+      [req.user.id, req.user.role, plan.code, cycle, amountInr, sandboxOrderId]
+    );
+
+    return res.status(201).json({
+      mode: 'sandbox',
+      keyId: null,
+      orderId: sandboxOrderId,
+      amount: amountPaise,
+      amountInr,
+      currency: 'INR',
+      planCode: plan.code,
+      planName: plan.name,
+      billingCycle: cycle,
+      sandboxHint: 'Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Render env vars to process live Razorpay payments.',
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to initialize Razorpay order' });
+  }
+}
+
+async function verifyRazorpayPayment(req, res) {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, sandboxApprove } = req.body || {};
+    if (!razorpay_order_id) {
+      return res.status(400).json({ error: 'razorpay_order_id is required' });
+    }
+
+    const order = await db.queryOne(
+      'SELECT * FROM payment_orders WHERE razorpay_order_id = ? AND user_id = ? AND user_role = ?',
+      [String(razorpay_order_id), req.user.id, req.user.role]
+    );
+    if (!order) {
+      return res.status(404).json({ error: 'Payment order not found' });
+    }
+
+    const plan = PLAN_CATALOG.find((p) => p.code === order.plan_code) || PLAN_CATALOG[0];
+    let verifiedPaymentId = razorpay_payment_id ? String(razorpay_payment_id) : '';
+    let verifiedSignature = razorpay_signature ? String(razorpay_signature) : '';
+
+    if (order.mode === 'live') {
+      if (!verifiedPaymentId || !verifiedSignature || !isRazorpayLive()) {
+        return res.status(400).json({ error: 'Missing Razorpay payment ID or signature' });
+      }
+      const expected = crypto
+        .createHmac('sha256', env.razorpayKeySecret)
+        .update(`${order.razorpay_order_id}|${verifiedPaymentId}`)
+        .digest('hex');
+
+      const expectedBuf = Buffer.from(expected, 'utf8');
+      const givenBuf = Buffer.from(verifiedSignature, 'utf8');
+      if (expectedBuf.length !== givenBuf.length || !crypto.timingSafeEqual(expectedBuf, givenBuf)) {
+        await db.execute(
+          `UPDATE payment_orders SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          [order.id]
+        );
+        return res.status(400).json({ error: 'Razorpay signature verification failed' });
+      }
+    } else {
+      if (!sandboxApprove) {
+        return res.status(400).json({ error: 'Sandbox payment was not approved' });
+      }
+      verifiedPaymentId = verifiedPaymentId || `pay_test_${crypto.randomBytes(6).toString('hex')}`;
+      verifiedSignature = 'sandbox_verified';
+    }
+
+    await db.execute(
+      `UPDATE payment_orders
+       SET status = 'paid', razorpay_payment_id = ?, razorpay_signature = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [verifiedPaymentId, verifiedSignature, order.id]
+    );
+
+    await upsertUserSubscription(req.user.id, req.user.role, plan, order.billing_cycle, Number(order.amount_inr));
+
+    await logAudit({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: 'RAZORPAY_PAYMENT_VERIFIED',
+      details: `${plan.code.toUpperCase()} (${order.billing_cycle}, INR ${order.amount_inr}, ${order.mode}) order=${order.razorpay_order_id} payment=${verifiedPaymentId}`,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      verified: true,
+      mode: order.mode,
+      message: `Payment verified! ${plan.name} (${order.billing_cycle}) is now active.`,
+      paymentId: verifiedPaymentId,
+      subscription: {
+        planCode: plan.code,
+        planName: plan.name,
+        billingCycle: order.billing_cycle,
+        status: 'active',
+        priceInr: Number(order.amount_inr),
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Payment verification failed' });
+  }
+}
+
+async function listPayments(req, res) {
+  try {
+    const rows = await db.query(
+      `SELECT id, plan_code, billing_cycle, amount_inr, currency, provider, mode, razorpay_order_id, razorpay_payment_id, status, created_at
+       FROM payment_orders
+       WHERE user_id = ? AND user_role = ?
+       ORDER BY id DESC
+       LIMIT 25`,
+      [req.user.id, req.user.role]
+    );
+    return res.json({ payments: rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load payment history' });
+  }
 }
 
 async function getSubscription(req, res) {
@@ -919,4 +1134,7 @@ module.exports = {
   listPlans,
   getSubscription,
   updateSubscription,
+  createRazorpayOrder,
+  verifyRazorpayPayment,
+  listPayments,
 };
