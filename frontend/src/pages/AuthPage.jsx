@@ -408,10 +408,23 @@ export default function AuthPage() {
           {isRegister && (
             <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
               {verifiedPayment ? (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  Razorpay Verified: <strong className="uppercase">{verifiedPayment.planCode}</strong> ({verifiedPayment.billingCycle})
-                </span>
+                <>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    Razorpay Verified: <strong className="uppercase">{verifiedPayment.planCode}</strong> ({verifiedPayment.billingCycle})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.removeItem('campusnotes_verified_payment');
+                      setVerifiedPayment(null);
+                      setSearchParams({ mode: 'register' });
+                    }}
+                    className="font-bold text-slate-600 hover:text-rose-600 hover:underline shrink-0"
+                  >
+                    Clear
+                  </button>
+                </>
               ) : (
                 <>
                   <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">

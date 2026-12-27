@@ -95,7 +95,8 @@ export default function PlansPage() {
     loadPayments();
   }, [loadPayments]);
 
-  const handleSelectPlan = async (planCode) => {
+  const handleSelectPlan = async (planCode, cycleOverride = null) => {
+    const selectedCycle = cycleOverride || billingCycle;
     setUpdatingCode(planCode);
     try {
       // Free Starter needs no payment
@@ -104,7 +105,7 @@ export default function PlansPage() {
           navigate('/auth?mode=register&plan=free');
           return;
         }
-        const res = await api.post('/auth/subscription', { planCode: 'free', billingCycle });
+        const res = await api.post('/auth/subscription', { planCode: 'free', billingCycle: selectedCycle });
         await refreshSubscription();
         showToast(res.message || 'Switched to Free Starter plan.');
         return;
@@ -113,7 +114,7 @@ export default function PlansPage() {
       // Paid plans: Guest checkout (payment BEFORE account creation) vs Existing Student checkout
       const orderEndpoint = user ? '/auth/razorpay/order' : '/auth/razorpay/guest-order';
       const verifyEndpoint = user ? '/auth/razorpay/verify' : '/auth/razorpay/guest-verify';
-      const order = await api.post(orderEndpoint, { planCode, billingCycle });
+      const order = await api.post(orderEndpoint, { planCode, billingCycle: selectedCycle });
 
       if (order.mode === 'live' && order.keyId) {
         const loaded = await loadRazorpayScript();
@@ -290,7 +291,7 @@ export default function PlansPage() {
           </div>
           <button
             type="button"
-            onClick={() => handleSelectPlan(subscription.planCode)}
+            onClick={() => handleSelectPlan(subscription.planCode, subscription.billingCycle || 'monthly')}
             className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
           >
             <CreditCard className="w-4 h-4" />
