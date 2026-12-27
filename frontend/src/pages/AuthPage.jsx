@@ -141,37 +141,43 @@ export default function AuthPage() {
       const res = await api.get('/auth/admin/signup-status');
       if (res?.adminSignup) {
         setAdminSignup({ loading: false, ...res.adminSignup });
+        if (!res.adminSignup.isOpen) {
+          setRole((curr) => (curr === 'admin' ? 'student' : curr));
+        }
       }
     } catch {
-      setAdminSignup((prev) => ({ ...prev, loading: false }));
+      setAdminSignup((prev) => ({ ...prev, loading: false, isOpen: false }));
     }
   };
 
   useEffect(() => {
-    if (isRegister && role === 'admin') {
+    if (isRegister) {
       loadAdminSignupStatus();
     }
-  }, [isRegister, role]);
+  }, [isRegister]);
 
   useEffect(() => {
-    if (!isRegister || role !== 'admin' || !adminSignup.isOpen || adminSignup.remainingSeconds <= 0) {
+    if (!isRegister || !adminSignup.isOpen || !adminSignup.windowEndsAt) {
       return undefined;
     }
-    const t = window.setInterval(() => {
-      setAdminSignup((prev) => {
-        if (prev.remainingSeconds <= 1) {
-          return {
-            ...prev,
-            isOpen: false,
-            remainingSeconds: 0,
-            reason: `The 5-minute admin account creation window has closed. Reopens on ${prev.reopenDateLabel || '5/1/2027'}.`,
-          };
-        }
-        return { ...prev, remainingSeconds: prev.remainingSeconds - 1 };
-      });
-    }, 1000);
+    const tick = () => {
+      const secsLeft = Math.max(0, Math.ceil((Number(adminSignup.windowEndsAt) - Date.now()) / 1000));
+      if (secsLeft <= 0) {
+        setAdminSignup((prev) => ({
+          ...prev,
+          isOpen: false,
+          remainingSeconds: 0,
+          reason: `The 5-minute admin account creation window has closed. Reopens on ${prev.reopenDateLabel || '5/1/2027'}.`,
+        }));
+        setRole('student');
+        return;
+      }
+      setAdminSignup((prev) => ({ ...prev, remainingSeconds: secsLeft }));
+    };
+    tick();
+    const t = window.setInterval(tick, 1000);
     return () => window.clearInterval(t);
-  }, [isRegister, role, adminSignup.isOpen, adminSignup.remainingSeconds]);
+  }, [isRegister, adminSignup.isOpen, adminSignup.windowEndsAt]);
 
   const adminCountdownLabel = `${String(Math.floor((adminSignup.remainingSeconds || 0) / 60)).padStart(2, '0')}:${String(
     (adminSignup.remainingSeconds || 0) % 60
@@ -251,6 +257,11 @@ export default function AuthPage() {
         showToast(`Welcome back, ${user.fullName}!`);
         navigate(user.role !== 'student' ? '/admin' : '/');
       } else if (role === 'admin') {
+        if (!adminSignup.isOpen) {
+          setRole('student');
+          setError('Admin account creation window has closed and is locked until 5/1/2027.');
+          return;
+        }
         const res = await api.post('/auth/admin/register', {
           fullName: form.fullName.trim(),
           email: form.email.trim(),
@@ -258,10 +269,17 @@ export default function AuthPage() {
         });
         if (res.adminSignup) {
           setAdminSignup({ loading: false, ...res.adminSignup });
+        } else {
+          setAdminSignup((prev) => ({ ...prev, isOpen: false, remainingSeconds: 0 }));
         }
+        setRole('student');
         setStoredToken(res.token);
-        await refreshProfile();
-        showToast(`Admin account created! Further admin creation is now locked until 5/1/2027.`);
+        try {
+          await refreshProfile();
+        } catch {
+          // Session token is already stored; continue to admin console
+        }
+        showToast('Admin account created! Option is now hidden and locked until 5/1/2027.');
         navigate('/admin');
       } else {
         const user = await register({
@@ -467,7 +485,7 @@ export default function AuthPage() {
             </div>
           )}
 
-          {isRegister && (
+          {isRegister && adminSignup.isOpen && (
             <div className="flex items-center gap-2 mb-4">
               <button
                 type="button"
@@ -495,37 +513,22 @@ export default function AuthPage() {
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <ShieldCheck className="w-3.5 h-3.5" /> Admin Account (5 min)
+                <ShieldCheck className="w-3.5 h-3.5" /> Admin Account ({adminCountdownLabel})
               </button>
             </div>
           )}
 
-          {isRegister && role === 'admin' && (
-            <div
-              className={`mb-5 px-3.5 py-3 rounded-xl border text-xs leading-relaxed ${
-                adminSignup.isOpen
-                  ? 'bg-amber-50 border-amber-300 text-amber-900'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
-              }`}
-            >
-              {adminSignup.loading ? (
-                <span>Checking admin creation window…</span>
-              ) : adminSignup.isOpen ? (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">
-                    Admin creation window is <strong>OPEN</strong>. After creation or expiry, locked until{' '}
-                    <strong>{adminSignup.reopenDateLabel || '5/1/2027'}</strong>.
-                  </span>
-                  <span className="font-code font-extrabold text-sm px-2.5 py-1 rounded-lg bg-amber-200/70 text-amber-950 shrink-0">
-                    {adminCountdownLabel}
-                  </span>
-                </div>
-              ) : (
-                <span>
-                  <strong>Closed Until {adminSignup.reopenDateLabel || '5/1/2027'}:</strong>{' '}
-                  {adminSignup.reason || 'Admin account creation is locked after the 5-minute window.'}
+          {isRegister && role === 'admin' && adminSignup.isOpen && (
+            <div className="mb-5 px-3.5 py-3 rounded-xl border text-xs leading-relaxed bg-amber-50 border-amber-300 text-amber-900">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">
+                  Admin creation is <strong>OPEN</strong>. After creation or expiry, this option automatically hides until{' '}
+                  <strong>{adminSignup.reopenDateLabel || '5/1/2027'}</strong>.
                 </span>
-              )}
+                <span className="font-code font-extrabold text-sm px-2.5 py-1 rounded-lg bg-amber-200/70 text-amber-950 shrink-0">
+                  {adminCountdownLabel}
+                </span>
+              </div>
             </div>
           )}
 
