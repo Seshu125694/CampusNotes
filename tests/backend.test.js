@@ -1036,6 +1036,26 @@ test('Admin account creation window opens for 5 minutes and locks until 5/1/2027
   assert.ok(statusJson.adminSignup.remainingSeconds > 200 && statusJson.adminSignup.remainingSeconds <= 300);
   assert.equal(statusJson.adminSignup.reopenDateLabel, '5/1/2027');
 
+  // Calling status a second time must keep the SAME windowEndsAt (must NOT reset to 300s)
+  const statusRes2 = await fetch(`${baseUrl}/api/auth/admin/signup-status`);
+  const statusJson2 = await statusRes2.json();
+  assert.equal(statusJson2.adminSignup.windowEndsAt, statusJson.adminSignup.windowEndsAt);
+
+  // If windowEndsAt is in the past, it must auto-lock until 5/1/2027
+  await db.execute(
+    "UPDATE site_settings SET setting_value = ? WHERE setting_key = 'admin_signup_window_ends_at'",
+    [String(Date.now() - 1000)]
+  );
+  const expiredRes = await fetch(`${baseUrl}/api/auth/admin/signup-status`);
+  const expiredJson = await expiredRes.json();
+  assert.equal(expiredJson.adminSignup.isOpen, false);
+  assert.equal(expiredJson.adminSignup.reopenDateLabel, '5/1/2027');
+
+  // Reset for creation test
+  await db.execute(
+    "DELETE FROM site_settings WHERE setting_key IN ('admin_signup_locked_until', 'admin_signup_window_ends_at', 'admin_signup_lock_reason')"
+  );
+
   // Create one admin account inside the 5-minute window
   const adminEmail = `temp-admin-${Date.now()}@campusnotes.edu`;
   const regRes = await fetch(`${baseUrl}/api/auth/admin/register`, {

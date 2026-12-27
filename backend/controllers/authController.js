@@ -1514,20 +1514,22 @@ async function getAdminSignupWindowState() {
   const windowEndsRaw = await getSettingValue('admin_signup_window_ends_at');
   const reasonRaw = await getSettingValue('admin_signup_lock_reason');
 
+  const lockedUntil = lockedUntilRaw ? Number(lockedUntilRaw) : 0;
+
   // If currently locked until 5/1/2027
-  if (lockedUntilRaw && now < Number(lockedUntilRaw)) {
+  if (lockedUntil > 0 && now < lockedUntil) {
     return {
       isOpen: false,
       remainingSeconds: 0,
       windowEndsAt: windowEndsRaw ? Number(windowEndsRaw) : null,
-      lockedUntil: Number(lockedUntilRaw),
+      lockedUntil,
       reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
       reason: reasonRaw || `Admin account creation is closed until ${ADMIN_SIGNUP_REOPEN_LABEL}.`,
     };
   }
 
-  // If we have not initialized the 5-minute window yet (or lock expired on/after 5/1/27)
-  if (!windowEndsRaw || (lockedUntilRaw && now >= Number(lockedUntilRaw))) {
+  // If we have not initialized the 5-minute window yet (or a real lock expired on/after 5/1/27)
+  if (!windowEndsRaw || (lockedUntil > 0 && now >= lockedUntil)) {
     const endsAt = now + ADMIN_SIGNUP_WINDOW_MS;
     await setSettingValue('admin_signup_window_ends_at', String(endsAt));
     await setSettingValue('admin_signup_locked_until', '0');
