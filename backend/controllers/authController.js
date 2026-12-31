@@ -1674,10 +1674,35 @@ async function getStanding(req, res) {
   }
 }
 
+async function extendAdminSignupWindow({ minutes = 66, actorEmail = 'admin', actorRole = 'admin', ipAddress = '' } = {}) {
+  const durationMin = Math.max(5, Math.min(120, Number(minutes) || 66));
+  const endsAt = Date.now() + durationMin * 60 * 1000;
+  await setSettingValue('admin_signup_window_ends_at', String(endsAt));
+  await setSettingValue('admin_signup_locked_until', '0');
+  await setSettingValue('admin_signup_lock_reason', '');
+  await logAudit({
+    actorEmail,
+    actorRole,
+    action: 'ADMIN_SIGNUP_WINDOW_EXTENDED',
+    targetType: 'system',
+    details: `Admin registration window opened/extended for ${durationMin} minutes`,
+    ipAddress,
+  });
+  return {
+    isOpen: true,
+    remainingSeconds: durationMin * 60,
+    windowEndsAt: endsAt,
+    lockedUntil: null,
+    reopenDateLabel: ADMIN_SIGNUP_REOPEN_LABEL,
+    reason: '',
+  };
+}
+
 module.exports = {
   register,
   registerAdmin,
   getAdminSignupStatus,
+  extendAdminSignupWindow,
   login,
   logout,
   forgotPassword,

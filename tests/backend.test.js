@@ -1098,6 +1098,23 @@ test('Admin account creation window opens for 5 minutes and locks until 5/1/2027
   assert.equal(blockedJson.code, 'ADMIN_SIGNUP_LOCKED');
   assert.match(blockedJson.error, /5\/1\/2027/);
 
+  // Admin can explicitly reopen/extend admin registration window for 66 minutes
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@campusnotes.edu', password: 'Admin@123', role: 'admin' }),
+  });
+  const adminAuth = await adminLogin.json();
+  const extendRes = await fetch(`${baseUrl}/api/admin/maintenance/unlock-admin-signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminAuth.token}` },
+    body: JSON.stringify({ minutes: 66 }),
+  });
+  assert.equal(extendRes.status, 200);
+  const extendJson = await extendRes.json();
+  assert.equal(extendJson.adminSignup.isOpen, true);
+  assert.ok(extendJson.adminSignup.remainingSeconds >= 3900);
+
   // Cleanup test admin row
   await db.execute('DELETE FROM admins WHERE email = ?', [adminEmail]);
 });

@@ -13,6 +13,7 @@ const {
   unlockMaintenanceTestingWindow,
   runAutoMaintenanceNow,
 } = require('../services/maintenanceService');
+const { extendAdminSignupWindow } = require('./authController');
 const { sanitizeText } = require('../middleware/validate');
 
 async function getAnalytics(_req, res) {
@@ -556,6 +557,24 @@ async function unlockMaintenanceOneHour(req, res) {
   }
 }
 
+async function unlockAdminSignup(req, res) {
+  try {
+    const minutes = Math.max(5, Math.min(120, Number(req.body?.minutes) || 66));
+    const adminSignup = await extendAdminSignupWindow({
+      minutes,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({
+      message: `Admin account registration window opened for ${minutes} minutes.`,
+      adminSignup,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to extend admin signup window' });
+  }
+}
+
 module.exports = {
   getAnalytics,
   listStudents,
@@ -579,4 +598,5 @@ module.exports = {
   runMaintenanceCycle,
   updateAutoMaintenanceSchedule,
   unlockMaintenanceOneHour,
+  unlockAdminSignup,
 };
