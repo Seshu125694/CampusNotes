@@ -338,6 +338,17 @@ export default function AdminPage() {
     showToast(`Exported ${filename}`);
   };
 
+  const formatOrdinal = (n) => {
+    const num = Number(n) || 1;
+    const mod100 = num % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+    const mod10 = num % 10;
+    if (mod10 === 1) return `${num}st`;
+    if (mod10 === 2) return `${num}nd`;
+    if (mod10 === 3) return `${num}rd`;
+    return `${num}th`;
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
@@ -413,7 +424,10 @@ export default function AdminPage() {
       </div>
 
       {loading ? (
-        <div className="h-56 bg-white border border-[#E5E0D5] rounded-2xl animate-pulse" />
+        <div className="h-56 bg-white/95 border border-indigo-100 rounded-2xl flex flex-col items-center justify-center gap-2 text-indigo-700">
+          <RefreshCw className="w-6 h-6 animate-spin" />
+          <p className="text-xs font-semibold">Loading admin command center…</p>
+        </div>
       ) : tab === 'moderation' ? (
         <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
           <div className="px-5 py-3 border-b border-[#E5E0D5] flex items-center justify-between bg-[#FAF8F4]">
@@ -525,17 +539,19 @@ export default function AdminPage() {
             <div className="space-y-4">
               {(analytics?.byDepartment || []).map((dept) => {
                 const max = Math.max(...(analytics?.byDepartment || []).map((d) => Number(d.downloadsCount) || 1), 1);
-                const pct = Math.round(((Number(dept.downloadsCount) || 0) / max) * 100);
+                const dlCount = Number(dept.downloadsCount) || 0;
+                const notesCnt = Number(dept.notesCount) || 0;
+                const pct = dlCount > 0 ? Math.max(Math.round((dlCount / max) * 100), 6) : 0;
                 return (
                   <div key={dept.code}>
                     <div className="flex justify-between text-xs font-semibold mb-1">
                       <span>{dept.code} — {dept.name}</span>
                       <span className="text-slate-600">
-                        {dept.notesCount} notes • {dept.downloadsCount} downloads
+                        {notesCnt} {notesCnt === 1 ? 'note' : 'notes'} • {dlCount} {dlCount === 1 ? 'download' : 'downloads'}
                       </span>
                     </div>
                     <div className="h-2.5 rounded-full bg-[#EFECE4] overflow-hidden">
-                      <div className="h-full bg-[#13294B] rounded-full" style={{ width: `${Math.max(pct, 6)}%` }} />
+                      <div className="h-full bg-[#13294B] rounded-full transition-all" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 );
@@ -813,7 +829,7 @@ export default function AdminPage() {
                     <span className="text-slate-500 ml-1">({log.actor_role})</span>
                   </td>
                   <td className="px-5 py-3 text-xs text-slate-600">{log.details || '—'}</td>
-                  <td className="px-5 py-3 text-xs text-slate-500">
+                  <td className="px-5 py-3 text-xs text-slate-500 whitespace-nowrap">
                     {new Date(log.created_at).toLocaleString()}
                   </td>
                 </tr>
@@ -841,7 +857,14 @@ export default function AdminPage() {
                   onChange={(e) => setMaintenance({ ...maintenance, enabled: e.target.checked })}
                   className="w-4 h-4 accent-indigo-600"
                 />
-                {maintenance.enabled ? 'Maintenance Active' : 'Normal Operation'}
+                <span>Enable Maintenance Banner</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    maintenance.enabled ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {maintenance.enabled ? 'ON' : 'OFF'}
+                </span>
               </label>
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5">
@@ -965,7 +988,7 @@ export default function AdminPage() {
                   Auto Maintenance: Every Month Days {autoMaintenance.windowStartDay}–{autoMaintenance.windowEndDay} ({autoMaintenance.durationMinutes} min only)
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Runs automatically only between the {autoMaintenance.windowStartDay}st and {autoMaintenance.windowEndDay}th of each month for ~{autoMaintenance.durationMinutes} minutes. Cleans expired reset codes, lifts finished 24h blocks, expires stale checkout orders, trims logs, and optimizes PostgreSQL.
+                  Runs automatically only between the {formatOrdinal(autoMaintenance.windowStartDay)} and {formatOrdinal(autoMaintenance.windowEndDay)} of each month for ~{autoMaintenance.durationMinutes} minutes. Cleans expired reset codes, lifts finished 24h blocks, expires stale checkout orders, trims logs, and optimizes PostgreSQL.
                 </p>
               </div>
               <span

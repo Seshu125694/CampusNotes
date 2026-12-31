@@ -325,7 +325,7 @@ export default function MainLayout({ children }) {
               CampusNotes — Share Knowledge, Learn Together
             </p>
             <p className="text-xs text-slate-500 mt-0.5">
-              Centralized College Academic Repository • React, Node.js, Express, MySQL &amp; Cloud Storage
+              Centralized College Academic Repository • React, Node.js, Express, PostgreSQL, MySQL &amp; Cloud Storage
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
