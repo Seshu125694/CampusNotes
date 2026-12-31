@@ -34,6 +34,12 @@
     cursor: pointer;
   }
 
+  /* Keep button hit-boxes stationary on press so edge clicks never miss */
+  button:active:not(:disabled), a:active {
+    transform: none !important;
+    filter: brightness(0.94);
+  }
+
   h1, h2, .font-editorial {
     font-family: var(--font-serif);
   }

@@ -79,7 +79,7 @@ export default function AtmosphereOverlay() {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = 1;
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.floor(width * dpr);
@@ -369,18 +369,16 @@ export default function AtmosphereOverlay() {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden ${
-        shaking ? 'animate-thunder-shake' : ''
-      }`}
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
     >
       {/* Dynamic undulating aurora sky ribbons */}
-      <div className="pointer-events-none absolute -top-32 left-1/4 w-[44rem] h-64 rounded-full bg-gradient-to-r from-cyan-400/14 via-indigo-500/16 to-fuchsia-400/12 blur-3xl animate-aurora" />
-      <div className="pointer-events-none absolute top-1/3 -left-32 w-[32rem] h-80 rounded-full bg-gradient-to-br from-emerald-400/12 via-teal-400/10 to-sky-400/10 blur-3xl animate-aurora-reverse" />
+      <div className="pointer-events-none absolute -top-32 left-1/4 w-[44rem] h-64 rounded-full bg-gradient-to-r from-cyan-400/14 via-indigo-500/16 to-fuchsia-400/12 blur-2xl animate-aurora" />
+      <div className="pointer-events-none absolute top-1/3 -left-32 w-[32rem] h-80 rounded-full bg-gradient-to-br from-emerald-400/12 via-teal-400/10 to-sky-400/10 blur-2xl animate-aurora-reverse" />
 
       {/* Drifting storm clouds & natural ambient mist */}
-      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-72 rounded-full bg-indigo-500/14 blur-3xl animate-cloud-drift" />
-      <div className="pointer-events-none absolute top-14 -right-28 w-[28rem] h-72 rounded-full bg-violet-500/12 blur-3xl animate-cloud-drift-reverse" />
-      <div className="pointer-events-none absolute bottom-0 right-1/4 w-96 h-64 rounded-full bg-amber-300/10 blur-3xl animate-cloud-drift" />
+      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-72 rounded-full bg-indigo-500/14 blur-2xl animate-cloud-drift" />
+      <div className="pointer-events-none absolute top-14 -right-28 w-[28rem] h-72 rounded-full bg-violet-500/12 blur-2xl animate-cloud-drift-reverse" />
+      <div className="pointer-events-none absolute bottom-0 right-1/4 w-96 h-64 rounded-full bg-amber-300/10 blur-2xl animate-cloud-drift" />
 
       {/* Synced lightning flash glow */}
       {flashing && (
