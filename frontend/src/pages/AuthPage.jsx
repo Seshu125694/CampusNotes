@@ -115,6 +115,7 @@ export default function AuthPage() {
   };
 
   const [role, setRole] = useState('student');
+  const isRegister = mode === 'register';
   const [form, setForm] = useState({
     fullName: '',
     email: '',
@@ -240,7 +241,6 @@ export default function AuthPage() {
     }
   };
 
-  const isRegister = mode === 'register';
   const highlights = isRegister ? JOIN_NOW_HIGHLIGHTS : SIGN_IN_HIGHLIGHTS;
 
   const handleSubmit = async (e) => {
