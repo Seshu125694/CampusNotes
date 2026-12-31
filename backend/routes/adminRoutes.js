@@ -31,5 +31,6 @@ router.get('/maintenance', adminController.getMaintenance);
 router.post('/maintenance', adminController.updateMaintenance);
 router.post('/maintenance/run-now', adminController.runMaintenanceCycle);
 router.post('/maintenance/schedule', adminController.updateAutoMaintenanceSchedule);
+router.post('/maintenance/unlock-1h', adminController.unlockMaintenanceOneHour);
 
 module.exports = router;

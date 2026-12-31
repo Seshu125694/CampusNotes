@@ -278,6 +278,21 @@ export default function AdminPage() {
     }
   };
 
+  const handleUnlockTesting1h = async () => {
+    setRunningMaint(true);
+    try {
+      const res = await api.post('/admin/maintenance/unlock-1h', { minutes: 60 });
+      if (res.autoMaintenance) setAutoMaintenance(res.autoMaintenance);
+      setMaintenance((prev) => ({ ...prev, enabled: false }));
+      showToast(res.message || 'Maintenance unlocked for 1 hour of testing!');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message || 'Could not unlock 1-hour testing window', 'error');
+    } finally {
+      setRunningMaint(false);
+    }
+  };
+
   const handleCreateDept = async (e) => {
     e.preventDefault();
     try {
@@ -932,7 +947,17 @@ export default function AdminPage() {
                   min
                 </label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={runningMaint}
+                  onClick={handleUnlockTesting1h}
+                  className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400 disabled:opacity-60"
+                >
+                  {autoMaintenance.testingActive
+                    ? `Testing Open (${autoMaintenance.testingRemainingMinutes}m left)`
+                    : 'Unlock 1h Testing'}
+                </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl border border-emerald-300 bg-white text-emerald-800 text-xs font-bold hover:bg-emerald-50"

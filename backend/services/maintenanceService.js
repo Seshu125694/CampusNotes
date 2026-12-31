@@ -62,10 +62,16 @@ async function getAutoMaintenanceStatus() {
   const durationRaw = await getSetting('auto_maintenance_duration_minutes', String(DEFAULT_DURATION_MINUTES));
   const lastRun = await getSetting('auto_maintenance_last_run', '');
   const lastSummary = await getSetting('auto_maintenance_last_summary', 'Not run yet');
+  const testingUntilRaw = await getSetting('maintenance_testing_unlocked_until', '0');
 
   const windowStartDay = Math.max(1, Math.min(28, Number(startDayRaw) || DEFAULT_START_DAY));
   const windowEndDay = Math.max(windowStartDay, Math.min(28, Number(endDayRaw) || DEFAULT_END_DAY));
   const durationMinutes = Math.max(5, Math.min(60, Number(durationRaw) || DEFAULT_DURATION_MINUTES));
+  const testingUnlockedUntil = testingUntilRaw ? Number(testingUntilRaw) : 0;
+  const testingActive = testingUnlockedUntil > Date.now();
+  const testingRemainingMinutes = testingActive
+    ? Math.max(1, Math.ceil((testingUnlockedUntil - Date.now()) / 60000))
+    : 0;
 
   const nowDate = new Date();
   const nextRunDate = computeNextMonthlyWindow(nowDate, windowStartDay, windowEndDay);
@@ -79,10 +85,29 @@ async function getAutoMaintenanceStatus() {
     durationMinutes,
     scheduleLabel: `Monthly ${windowStartDay}–${windowEndDay} (${durationMinutes} min)`,
     inWindowNow,
+    testingActive,
+    testingUnlockedUntil: testingActive ? testingUnlockedUntil : null,
+    testingRemainingMinutes,
     lastRun: lastRun || null,
     nextRun: nextRunDate.toISOString(),
     lastSummary,
   };
+}
+
+async function unlockMaintenanceTestingWindow({ minutes = 60, actorEmail = 'admin', actorRole = 'admin', ipAddress = '' } = {}) {
+  const durationMin = Math.max(5, Math.min(120, Number(minutes) || 60));
+  const untilMs = Date.now() + durationMin * 60 * 1000;
+  await setSetting('maintenance_testing_unlocked_until', String(untilMs));
+  await setSetting('maintenance_mode', '0');
+  await logAudit({
+    actorEmail,
+    actorRole,
+    action: 'MAINTENANCE_TESTING_UNLOCKED',
+    targetType: 'system',
+    details: `Unlocked server maintenance for ${durationMin} minutes of full-site testing`,
+    ipAddress,
+  });
+  return getAutoMaintenanceStatus();
 }
 
 async function updateAutoMaintenanceConfig({ enabled, windowStartDay, windowEndDay, durationMinutes }) {
@@ -213,6 +238,7 @@ function startAutoMaintenanceScheduler() {
 module.exports = {
   getAutoMaintenanceStatus,
   updateAutoMaintenanceConfig,
+  unlockMaintenanceTestingWindow,
   runAutoMaintenanceNow,
   checkAndRunDueMaintenance,
   startAutoMaintenanceScheduler,

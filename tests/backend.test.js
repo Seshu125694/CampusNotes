@@ -1021,6 +1021,17 @@ test('Rewards, penalties, >7 warnings 24h auto-block, unblock, and account maint
   assert.equal(healthAfter.autoMaintenance.windowEndDay, 4);
   assert.equal(healthAfter.autoMaintenance.durationMinutes, 20);
   assert.ok(healthAfter.autoMaintenance.lastRun);
+
+  // Unlock 1-hour testing window persists and reports active remaining minutes
+  const unlockRes = await fetch(`${baseUrl}/api/admin/maintenance/unlock-1h`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({ minutes: 60 }),
+  });
+  assert.equal(unlockRes.status, 200);
+  const unlockJson = await unlockRes.json();
+  assert.equal(unlockJson.autoMaintenance.testingActive, true);
+  assert.ok(unlockJson.autoMaintenance.testingRemainingMinutes >= 59);
 });
 
 test('Admin account creation window opens for 5 minutes and locks until 5/1/2027 after use', async () => {

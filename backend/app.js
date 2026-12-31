@@ -37,10 +37,13 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use('/api', apiLimiter);
 
+let healthCache = { data: null, expiresAt: 0 };
+
 app.get('/api/health', async (_req, res) => {
   try {
     await db.initDatabase();
     const dbInfo = db.getDatabaseInfo();
+    const now = Date.now();
     let maintenance = { enabled: false, message: '' };
     let autoMaintenance = {
       enabled: true,
@@ -50,15 +53,21 @@ app.get('/api/health', async (_req, res) => {
       durationMinutes: 20,
       scheduleLabel: 'Monthly 1–4 (20 min)',
     };
-    try {
-      const [m, am] = await Promise.all([
-        getMaintenanceStatus(),
-        getAutoMaintenanceStatus(),
-      ]);
-      maintenance = m;
-      autoMaintenance = am;
-    } catch {
-      // Keep health check fast and non-blocking even if settings query is slow
+    if (healthCache.data && healthCache.expiresAt > now) {
+      maintenance = healthCache.data.maintenance;
+      autoMaintenance = healthCache.data.autoMaintenance;
+    } else {
+      try {
+        const [m, am] = await Promise.all([
+          getMaintenanceStatus(),
+          getAutoMaintenanceStatus(),
+        ]);
+        maintenance = m;
+        autoMaintenance = am;
+        healthCache = { data: { maintenance, autoMaintenance }, expiresAt: now + 15000 };
+      } catch {
+        // Keep health check fast and non-blocking even if settings query is slow
+      }
     }
     res.json({
       status: 'ok',
@@ -72,6 +81,13 @@ app.get('/api/health', async (_req, res) => {
   } catch (err) {
     res.status(500).json({ status: 'error', error: err.message });
   }
+});
+
+app.use('/api/admin/maintenance', (_req, res, next) => {
+  res.on('finish', () => {
+    healthCache = { data: null, expiresAt: 0 };
+  });
+  next();
 });
 
 app.use('/api/auth', authRoutes);

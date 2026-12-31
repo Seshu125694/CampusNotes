@@ -10,6 +10,7 @@ const {
 const {
   getAutoMaintenanceStatus,
   updateAutoMaintenanceConfig,
+  unlockMaintenanceTestingWindow,
   runAutoMaintenanceNow,
 } = require('../services/maintenanceService');
 const { sanitizeText } = require('../middleware/validate');
@@ -354,18 +355,19 @@ async function listStanding(_req, res) {
     const students = await db.query(
       'SELECT id, full_name, email, roll_number, is_active FROM students ORDER BY id ASC'
     );
-    const items = [];
-    for (const s of students) {
-      const standing = await getStudentStanding(s.id);
-      items.push({
-        id: s.id,
-        fullName: s.full_name,
-        email: s.email,
-        rollNumber: s.roll_number || '',
-        isActive: Boolean(s.is_active),
-        ...standing,
-      });
-    }
+    const items = await Promise.all(
+      students.map(async (s) => {
+        const standing = await getStudentStanding(s.id);
+        return {
+          id: s.id,
+          fullName: s.full_name,
+          email: s.email,
+          rollNumber: s.roll_number || '',
+          isActive: Boolean(s.is_active),
+          ...standing,
+        };
+      })
+    );
     const maintenance = await getMaintenanceStatus();
     return res.json({ students: items, maintenance });
   } catch (err) {
@@ -536,6 +538,24 @@ async function updateMaintenance(req, res) {
   }
 }
 
+async function unlockMaintenanceOneHour(req, res) {
+  try {
+    const minutes = Math.max(5, Math.min(120, Number(req.body?.minutes) || 60));
+    const autoMaintenance = await unlockMaintenanceTestingWindow({
+      minutes,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({
+      message: `Server maintenance unlocked for ${minutes} minutes of testing.`,
+      autoMaintenance,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to unlock maintenance testing window' });
+  }
+}
+
 module.exports = {
   getAnalytics,
   listStudents,
@@ -558,4 +578,5 @@ module.exports = {
   updateMaintenance,
   runMaintenanceCycle,
   updateAutoMaintenanceSchedule,
+  unlockMaintenanceOneHour,
 };
