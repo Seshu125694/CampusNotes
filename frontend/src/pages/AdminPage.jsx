@@ -26,6 +26,7 @@ export default function AdminPage() {
   const { isAdmin, taxonomy, loadTaxonomy } = useAuth();
   const { showToast } = useToast();
   const [tab, setTab] = useState('moderation');
+  const [noteStatusFilter, setNoteStatusFilter] = useState('all');
   const [analytics, setAnalytics] = useState(null);
   const [notes, setNotes] = useState([]);
   const [students, setStudents] = useState([]);
@@ -374,53 +375,64 @@ export default function AdminPage() {
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-7 animate-fade-up">
         <button
           type="button"
-          onClick={() => setTab('moderation')}
-          className={`text-left bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-2xl p-4 shadow-md shadow-amber-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
-            tab === 'moderation' ? 'ring-2 ring-offset-2 ring-amber-400' : ''
+          onClick={() => {
+            setTab('moderation');
+            setNoteStatusFilter('pending');
+          }}
+          className={`group text-left bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-2xl p-4 kpi-amber-pulse hover:-translate-y-0.5 transition-all cursor-pointer ${
+            tab === 'moderation' && noteStatusFilter === 'pending' ? 'ring-2 ring-offset-2 ring-amber-400' : ''
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-amber-100">Pending Review</p>
           <p className="text-3xl font-extrabold mt-1">{s.pendingNotes ?? 0}</p>
+          <p className="text-[10px] font-semibold text-amber-100/90 mt-1">Pulse • Open pending queue</p>
         </button>
         <button
           type="button"
-          onClick={() => setTab('moderation')}
-          className={`text-left bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md shadow-emerald-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
-            tab === 'moderation' ? 'ring-2 ring-offset-2 ring-emerald-400' : ''
+          onClick={() => {
+            setTab('moderation');
+            setNoteStatusFilter('approved');
+          }}
+          className={`group text-left bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md shadow-emerald-500/20 kpi-emerald-shimmer hover:-translate-y-0.5 transition-all cursor-pointer ${
+            tab === 'moderation' && noteStatusFilter === 'approved' ? 'ring-2 ring-offset-2 ring-emerald-400' : ''
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">Approved Notes</p>
           <p className="text-3xl font-extrabold mt-1">{s.approvedNotes ?? 0}</p>
+          <p className="text-[10px] font-semibold text-emerald-100/90 mt-1">Shimmer • View live notes</p>
         </button>
         <button
           type="button"
           onClick={() => setTab('analytics')}
-          className={`text-left bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl p-4 shadow-md shadow-indigo-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+          className={`group text-left bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white rounded-2xl p-4 shadow-md shadow-indigo-500/25 kpi-indigo-flow hover:-translate-y-0.5 transition-all cursor-pointer ${
             tab === 'analytics' ? 'ring-2 ring-offset-2 ring-indigo-400' : ''
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-indigo-100">Total Downloads</p>
           <p className="text-3xl font-extrabold mt-1">{s.totalDownloads ?? 0}</p>
+          <p className="text-[10px] font-semibold text-indigo-100/90 mt-1">Flow • Open analytics</p>
         </button>
         <button
           type="button"
           onClick={() => setTab('students')}
-          className={`text-left bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-4 shadow-md shadow-blue-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+          className={`group text-left bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-4 kpi-sky-wave hover:-translate-y-0.5 transition-all cursor-pointer ${
             tab === 'students' ? 'ring-2 ring-offset-2 ring-sky-400' : ''
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-sky-100">Active Students</p>
           <p className="text-3xl font-extrabold mt-1">{s.activeStudents ?? 0}</p>
+          <p className="text-[10px] font-semibold text-sky-100/90 mt-1">Wave • Manage accounts</p>
         </button>
         <button
           type="button"
           onClick={() => setTab('reports')}
-          className={`text-left bg-gradient-to-br from-rose-500 to-pink-600 text-white rounded-2xl p-4 shadow-md shadow-rose-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+          className={`group text-left bg-gradient-to-br from-rose-500 to-pink-600 text-white rounded-2xl p-4 kpi-rose-beacon hover:-translate-y-0.5 transition-all cursor-pointer ${
             tab === 'reports' ? 'ring-2 ring-offset-2 ring-rose-400' : ''
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-rose-100">Open Reports</p>
           <p className="text-3xl font-extrabold mt-1">{s.openReports ?? 0}</p>
+          <p className="text-[10px] font-semibold text-rose-100/90 mt-1">Beacon • Review reports</p>
         </button>
       </div>
 
@@ -460,10 +472,26 @@ export default function AdminPage() {
         </div>
       ) : tab === 'moderation' ? (
         <div className="bg-white border border-[#E5E0D5] rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-[#E5E0D5] flex items-center justify-between bg-[#FAF8F4]">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Uploaded Academic Materials ({notes.length})
-            </span>
+          <div className="px-5 py-3 border-b border-[#E5E0D5] flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F4]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">
+                Uploaded Materials ({notes.filter((n) => noteStatusFilter === 'all' || n.status === noteStatusFilter).length})
+              </span>
+              {['all', 'pending', 'approved', 'rejected'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setNoteStatusFilter(st)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize transition-colors ${
+                    noteStatusFilter === st
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-indigo-50'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() =>
@@ -498,7 +526,16 @@ export default function AdminPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F0ECE3]">
-              {notes.map((n) => (
+              {notes.filter((n) => noteStatusFilter === 'all' || n.status === noteStatusFilter).length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-5 py-8 text-center text-xs text-slate-500">
+                    No {noteStatusFilter} notes found.
+                  </td>
+                </tr>
+              ) : (
+                notes
+                  .filter((n) => noteStatusFilter === 'all' || n.status === noteStatusFilter)
+                  .map((n) => (
                 <tr key={n.id} className="hover:bg-[#FAF8F4]/60">
                   <td className="px-5 py-3.5">
                     <Link to={`/notes/${n.id}`} className="font-semibold text-slate-900 hover:underline">
@@ -555,7 +592,8 @@ export default function AdminPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
           </div>
