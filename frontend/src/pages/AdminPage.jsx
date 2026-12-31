@@ -372,26 +372,56 @@ export default function AdminPage() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-7 animate-fade-up">
-        <div className="bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-2xl p-4 shadow-md shadow-amber-500/20 hover:-translate-y-0.5 transition-transform">
+        <button
+          type="button"
+          onClick={() => setTab('moderation')}
+          className={`text-left bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-2xl p-4 shadow-md shadow-amber-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+            tab === 'moderation' ? 'ring-2 ring-offset-2 ring-amber-400' : ''
+          }`}
+        >
           <p className="text-xs font-bold uppercase tracking-wider text-amber-100">Pending Review</p>
           <p className="text-3xl font-extrabold mt-1">{s.pendingNotes ?? 0}</p>
-        </div>
-        <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md shadow-emerald-500/20 hover:-translate-y-0.5 transition-transform">
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('moderation')}
+          className={`text-left bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md shadow-emerald-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+            tab === 'moderation' ? 'ring-2 ring-offset-2 ring-emerald-400' : ''
+          }`}
+        >
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">Approved Notes</p>
           <p className="text-3xl font-extrabold mt-1">{s.approvedNotes ?? 0}</p>
-        </div>
-        <div className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl p-4 shadow-md shadow-indigo-500/20 hover:-translate-y-0.5 transition-transform">
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('analytics')}
+          className={`text-left bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl p-4 shadow-md shadow-indigo-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+            tab === 'analytics' ? 'ring-2 ring-offset-2 ring-indigo-400' : ''
+          }`}
+        >
           <p className="text-xs font-bold uppercase tracking-wider text-indigo-100">Total Downloads</p>
           <p className="text-3xl font-extrabold mt-1">{s.totalDownloads ?? 0}</p>
-        </div>
-        <div className="bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-4 shadow-md shadow-blue-500/20 hover:-translate-y-0.5 transition-transform">
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('students')}
+          className={`text-left bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-4 shadow-md shadow-blue-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+            tab === 'students' ? 'ring-2 ring-offset-2 ring-sky-400' : ''
+          }`}
+        >
           <p className="text-xs font-bold uppercase tracking-wider text-sky-100">Active Students</p>
           <p className="text-3xl font-extrabold mt-1">{s.activeStudents ?? 0}</p>
-        </div>
-        <div className="bg-gradient-to-br from-rose-500 to-pink-600 text-white rounded-2xl p-4 shadow-md shadow-rose-500/20 hover:-translate-y-0.5 transition-transform">
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('reports')}
+          className={`text-left bg-gradient-to-br from-rose-500 to-pink-600 text-white rounded-2xl p-4 shadow-md shadow-rose-500/20 hover:-translate-y-0.5 transition-all cursor-pointer ${
+            tab === 'reports' ? 'ring-2 ring-offset-2 ring-rose-400' : ''
+          }`}
+        >
           <p className="text-xs font-bold uppercase tracking-wider text-rose-100">Open Reports</p>
           <p className="text-3xl font-extrabold mt-1">{s.openReports ?? 0}</p>
-        </div>
+        </button>
       </div>
 
       <div className="flex flex-wrap gap-2 mb-6">
