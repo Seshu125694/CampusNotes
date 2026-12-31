@@ -1159,3 +1159,64 @@ test('Database integrity report and duplicate identity cleanup remove case-insen
   // Cleanup test row
   await db.execute('DELETE FROM students WHERE LOWER(email) = ?', [baseEmail]);
 });
+
+test('Publication Book Censor blocks copyrighted textbooks and allows original notes', async () => {
+  // Clean original lecture notes pass
+  const okCheck = await fetch(`${baseUrl}/api/notes/censor-check`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'CS301 Unit 3 AVL Trees Handwritten Notes',
+      description: 'My classroom summary with diagrams and solved problems.',
+    }),
+  });
+  assert.equal(okCheck.status, 200);
+  const okJson = await okCheck.json();
+  assert.equal(okJson.censor.flagged, false);
+  assert.equal(okJson.censor.severity, 'none');
+
+  // Copyrighted textbook metadata is blocked
+  const badCheck = await fetch(`${baseUrl}/api/notes/censor-check`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Pearson Complete Textbook Operating Systems',
+      description: 'ISBN 978-0134685991 full textbook scan PDF',
+    }),
+  });
+  assert.equal(badCheck.status, 200);
+  const badJson = await badCheck.json();
+  assert.equal(badJson.censor.severity, 'blocked');
+  assert.ok(badJson.censor.matchedTerms.includes('Pearson'));
+  assert.ok(badJson.censor.matchedTerms.includes('ISBN'));
+
+  // Uploading a blocked publication book returns 403 COPYRIGHT_CENSOR_BLOCKED
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'aarav@campusnotes.edu', password: 'Student@123', role: 'student' }),
+  });
+  const { token } = await loginRes.json();
+
+  const form = new FormData();
+  form.append('title', 'Pearson Full Textbook ISBN 978-0134685991');
+  form.append('description', 'Complete scanned textbook copy from LibGen');
+  form.append('departmentId', '1');
+  form.append('semesterId', '3');
+  form.append('subjectId', '1');
+  form.append('categoryId', '1');
+  form.append(
+    'file',
+    new Blob([Buffer.from(`%PDF-1.4\nCensor test ${Date.now()}\n%%EOF`)], { type: 'application/pdf' }),
+    'pearson-full-book.pdf'
+  );
+
+  const uploadRes = await fetch(`${baseUrl}/api/notes`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  assert.equal(uploadRes.status, 403);
+  const uploadJson = await uploadRes.json();
+  assert.equal(uploadJson.code, 'COPYRIGHT_CENSOR_BLOCKED');
+});

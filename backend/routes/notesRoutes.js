@@ -6,6 +6,7 @@ const { upload } = require('../middleware/upload');
 const router = express.Router();
 
 router.get('/taxonomy', notesController.getTaxonomy);
+router.post('/censor-check', notesController.censorCheck);
 router.get('/leaderboard', notesController.getLeaderboard);
 router.get('/requests', optionalAuth, notesController.listRequests);
 router.post('/requests', requireStudent, notesController.createRequest);

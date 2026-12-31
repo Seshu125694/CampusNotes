@@ -10,6 +10,7 @@ const {
 const { verifyUploadedFileSignature, computeFileSha256 } = require('../middleware/upload');
 const { sanitizeText } = require('../middleware/validate');
 const { logAudit } = require('../services/auditService');
+const { checkPublicationBookCensor } = require('../services/censorService');
 
 const NOTE_SELECT_FIELDS = `
   SELECT
@@ -281,6 +282,54 @@ async function uploadNote(req, res) {
       await removeTempFile(req.file.path);
       return res.status(409).json({
         error: `Identical file already exists on CampusNotes ("${duplicate.title}").`,
+      });
+    }
+
+    // Publication Book / Copyright Censor Check
+    let fileSnippet = '';
+    try {
+      const fd = fs.openSync(req.file.path, 'r');
+      const buf = Buffer.alloc(4096);
+      const bytesRead = fs.readSync(fd, buf, 0, 4096, 0);
+      fs.closeSync(fd);
+      fileSnippet = buf.subarray(0, bytesRead).toString('latin1');
+    } catch {
+      fileSnippet = '';
+    }
+
+    const censorResult = checkPublicationBookCensor({
+      title: cleanTitle,
+      description: sanitizeText(description, 2000),
+      tags: sanitizeText(tags, 255),
+      originalName: req.file.originalname,
+      snippet: fileSnippet,
+    });
+
+    if (censorResult.severity === 'blocked') {
+      await removeTempFile(req.file.path);
+      await logAudit({
+        actorEmail: req.user.email,
+        actorRole: req.user.role,
+        action: 'BOOK_CENSOR_BLOCKED',
+        targetType: 'note',
+        details: `${cleanTitle} — ${censorResult.matchedTerms.join(', ')}`,
+        ipAddress: req.ip,
+      });
+      return res.status(403).json({
+        error: censorResult.message,
+        code: 'COPYRIGHT_CENSOR_BLOCKED',
+        censor: censorResult,
+      });
+    }
+
+    if (censorResult.severity === 'warning') {
+      await logAudit({
+        actorEmail: req.user.email,
+        actorRole: req.user.role,
+        action: 'BOOK_CENSOR_FLAGGED',
+        targetType: 'note',
+        details: `${cleanTitle} — ${censorResult.matchedTerms.join(', ')}`,
+        ipAddress: req.ip,
       });
     }
 
@@ -1105,8 +1154,15 @@ async function toggleCollectionNote(req, res) {
   }
 }
 
+async function censorCheck(req, res) {
+  const { title = '', description = '', tags = '', originalName = '' } = req.body || {};
+  const result = checkPublicationBookCensor({ title, description, tags, originalName });
+  return res.json({ censor: result });
+}
+
 module.exports = {
   getTaxonomy,
+  censorCheck,
   listNotes,
   getNote,
   uploadNote,

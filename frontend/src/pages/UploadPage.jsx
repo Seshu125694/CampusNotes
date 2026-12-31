@@ -110,8 +110,14 @@ export default function UploadPage() {
       <div className="mb-6">
         <h1 className="font-editorial text-3xl font-bold text-[#13294B]">Upload Academic Material</h1>
         <p className="text-sm text-slate-600 mt-1">
-          Files undergo magic-byte signature verification and SHA-256 duplicate checks before moderation.
+          Files undergo magic-byte signature verification, SHA-256 duplicate checks, and the <strong>Publication Book Censor</strong> before moderation.
         </p>
+        <div className="mt-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+          <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <span>
+            <strong>Publication Book Censor Active:</strong> Full copyrighted textbooks, commercial publisher scans (Pearson, McGraw-Hill, Wiley, Springer, O&apos;Reilly, S. Chand, etc.), ISBN books, and pirated eBooks are automatically blocked. Upload original student notes, summaries, or lab records only.
+          </span>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white border border-[#E5E0D5] rounded-2xl p-6 sm:p-8 space-y-5 shadow-xs">
