@@ -209,11 +209,11 @@
 @keyframes kpiSkyWave {
   0%, 100% {
     box-shadow: 0 10px 22px -6px rgba(14, 165, 233, 0.35);
-    filter: brightness(1);
+    opacity: 0.94;
   }
   50% {
-    box-shadow: 0 14px 28px -4px rgba(37, 99, 235, 0.52);
-    filter: brightness(1.06);
+    box-shadow: 0 14px 28px -4px rgba(37, 99, 235, 0.55);
+    opacity: 1;
   }
 }
 
