@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   Wrench,
   RefreshCw,
+  Database,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -43,6 +44,8 @@ export default function AdminPage() {
     lastSummary: '',
   });
   const [runningMaint, setRunningMaint] = useState(false);
+  const [integrity, setIntegrity] = useState(null);
+  const [cleaningDb, setCleaningDb] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState('');
   const [actionModal, setActionModal] = useState(null); // { type: 'reject'|'delete'|'reward'|'penalty'|'warning', targetId, title, points, reason }
@@ -61,7 +64,7 @@ export default function AdminPage() {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const [analyticsRes, notesRes, studentsRes, reportsRes, auditRes, standingRes, maintRes] = await Promise.all([
+      const [analyticsRes, notesRes, studentsRes, reportsRes, auditRes, standingRes, maintRes, intRes] = await Promise.all([
         api.get('/admin/analytics'),
         api.get('/admin/notes'),
         api.get('/admin/students'),
@@ -69,6 +72,7 @@ export default function AdminPage() {
         api.get('/admin/audit-logs'),
         api.get('/admin/standing'),
         api.get('/admin/maintenance'),
+        api.get('/admin/database/integrity'),
       ]);
       setAnalytics(analyticsRes);
       setNotes(notesRes.notes || []);
@@ -78,6 +82,7 @@ export default function AdminPage() {
       setStandingList(standingRes.students || []);
       if (standingRes.maintenance) setMaintenance(standingRes.maintenance);
       if (maintRes?.autoMaintenance) setAutoMaintenance(maintRes.autoMaintenance);
+      if (intRes?.integrity) setIntegrity(intRes.integrity);
     } catch (err) {
       showToast(err.message || 'Could not load admin dashboard data', 'error');
     } finally {
@@ -855,6 +860,98 @@ export default function AdminPage() {
               </button>
             </div>
           </form>
+
+          {/* Database Integrity & Duplicate Identity Cleanup */}
+          <div className="bg-gradient-to-br from-indigo-50/80 via-white to-violet-50/70 border border-indigo-200 rounded-2xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-editorial text-xl font-bold text-indigo-950 inline-flex items-center gap-2">
+                  <Database className="w-5 h-5 text-indigo-600" />
+                  Database Storage &amp; Duplicate Identity Guard
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Engine: <strong>{integrity?.database?.label || 'PostgreSQL (Persistent)'}</strong> • Detects and removes duplicate student emails, roll numbers, admin emails, and identical file hashes.
+                </p>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full text-[11px] font-bold ${
+                  (integrity?.duplicates?.total || 0) === 0
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-900'
+                }`}
+              >
+                {(integrity?.duplicates?.total || 0) === 0
+                  ? '✓ Clean Storage (0 duplicates)'
+                  : `⚠ ${integrity.duplicates.total} duplicates found`}
+              </span>
+            </div>
+
+            {integrity && (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs bg-white/90 border border-indigo-100 rounded-xl p-3">
+                <div>
+                  <p className="text-slate-500">Students</p>
+                  <p className="font-bold text-slate-900">{integrity.counts.students}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Admins</p>
+                  <p className="font-bold text-slate-900">{integrity.counts.admins}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Dup Emails</p>
+                  <p className="font-bold text-indigo-700">
+                    {integrity.duplicates.studentEmails + integrity.duplicates.adminEmails}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Dup Rolls</p>
+                  <p className="font-bold text-indigo-700">{integrity.duplicates.rollNumbers}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Dup Files</p>
+                  <p className="font-bold text-indigo-700">{integrity.duplicates.noteHashes}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={cleaningDb}
+                onClick={async () => {
+                  try {
+                    const res = await api.get('/admin/database/integrity');
+                    if (res?.integrity) setIntegrity(res.integrity);
+                    showToast('Database integrity scan complete.');
+                  } catch (err) {
+                    showToast(err.message || 'Scan failed', 'error');
+                  }
+                }}
+                className="px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 disabled:opacity-60"
+              >
+                Scan Integrity
+              </button>
+              <button
+                type="button"
+                disabled={cleaningDb}
+                onClick={async () => {
+                  setCleaningDb(true);
+                  try {
+                    const res = await api.post('/admin/database/cleanup', {});
+                    if (res?.report) setIntegrity(res.report);
+                    showToast(res.message || 'Duplicate cleanup complete!');
+                    await loadAdminData();
+                  } catch (err) {
+                    showToast(err.message || 'Cleanup failed', 'error');
+                  } finally {
+                    setCleaningDb(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {cleaningDb ? 'Cleaning…' : 'Clean Duplicates & Optimize'}
+              </button>
+            </div>
+          </div>
 
           {/* Monthly 1–4 (20 Min Only) Automatic Website Maintenance Scheduler */}
           <form

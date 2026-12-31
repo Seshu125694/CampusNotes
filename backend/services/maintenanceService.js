@@ -235,6 +235,170 @@ function startAutoMaintenanceScheduler() {
   if (typeof schedulerTimer.unref === 'function') schedulerTimer.unref();
 }
 
+async function getDatabaseIntegrityReport() {
+  const safeCount = async (sql, params = []) => {
+    try {
+      const row = await db.queryOne(sql, params);
+      return Number(row?.cnt ?? row?.count ?? 0);
+    } catch {
+      return 0;
+    }
+  };
+
+  const [
+    students,
+    admins,
+    notes,
+    paymentOrders,
+    subscriptions,
+    dupStudentEmails,
+    dupRollNumbers,
+    dupAdminEmails,
+    dupNoteHashes,
+  ] = await Promise.all([
+    safeCount('SELECT COUNT(*) AS cnt FROM students'),
+    safeCount('SELECT COUNT(*) AS cnt FROM admins'),
+    safeCount('SELECT COUNT(*) AS cnt FROM notes'),
+    safeCount('SELECT COUNT(*) AS cnt FROM payment_orders'),
+    safeCount('SELECT COUNT(*) AS cnt FROM user_subscriptions'),
+    safeCount(
+      'SELECT COUNT(*) AS cnt FROM (SELECT LOWER(TRIM(email)) AS k FROM students GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1) t'
+    ),
+    safeCount(
+      "SELECT COUNT(*) AS cnt FROM (SELECT UPPER(TRIM(roll_number)) AS k FROM students WHERE roll_number IS NOT NULL AND TRIM(roll_number) <> '' GROUP BY UPPER(TRIM(roll_number)) HAVING COUNT(*) > 1) t"
+    ),
+    safeCount(
+      'SELECT COUNT(*) AS cnt FROM (SELECT LOWER(TRIM(email)) AS k FROM admins GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1) t'
+    ),
+    safeCount(
+      "SELECT COUNT(*) AS cnt FROM (SELECT file_hash AS k FROM notes WHERE file_hash IS NOT NULL AND TRIM(file_hash) <> '' GROUP BY file_hash HAVING COUNT(*) > 1) t"
+    ),
+  ]);
+
+  const totalDuplicates = dupStudentEmails + dupRollNumbers + dupAdminEmails + dupNoteHashes;
+
+  return {
+    database: db.getDatabaseInfo(),
+    counts: { students, admins, notes, paymentOrders, subscriptions },
+    duplicates: {
+      studentEmails: dupStudentEmails,
+      rollNumbers: dupRollNumbers,
+      adminEmails: dupAdminEmails,
+      noteHashes: dupNoteHashes,
+      total: totalDuplicates,
+    },
+    healthy: totalDuplicates === 0,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+async function cleanupDuplicateIdentities({ actorEmail = 'admin', actorRole = 'admin', ipAddress = '' } = {}) {
+  let removedStudents = 0;
+  let removedAdmins = 0;
+  let removedNotes = 0;
+  let clearedRolls = 0;
+
+  // 1. Deduplicate students by case-insensitive email (keep lowest/oldest id)
+  const dupEmails = await db.query(
+    'SELECT LOWER(TRIM(email)) AS norm_email FROM students GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1'
+  );
+  for (const grp of dupEmails) {
+    const rows = await db.query(
+      'SELECT id FROM students WHERE LOWER(TRIM(email)) = ? ORDER BY id ASC',
+      [grp.norm_email]
+    );
+    const keepId = rows[0]?.id;
+    for (const dup of rows.slice(1)) {
+      // Re-assign owned notes/downloads/payments to the canonical student before deleting
+      await db.execute('UPDATE notes SET student_id = ? WHERE student_id = ?', [keepId, dup.id]).catch(() => {});
+      await db.execute('UPDATE downloads SET student_id = ? WHERE student_id = ?', [keepId, dup.id]).catch(() => {});
+      await db.execute('UPDATE payment_orders SET user_id = ? WHERE user_id = ? AND user_role = ?', [
+        keepId,
+        dup.id,
+        'student',
+      ]).catch(() => {});
+      await db.execute('DELETE FROM students WHERE id = ?', [dup.id]);
+      removedStudents += 1;
+    }
+  }
+
+  // 2. Deduplicate duplicate non-empty roll numbers (keep oldest student's roll number, clear duplicate)
+  const dupRolls = await db.query(
+    "SELECT UPPER(TRIM(roll_number)) AS norm_roll FROM students WHERE roll_number IS NOT NULL AND TRIM(roll_number) <> '' GROUP BY UPPER(TRIM(roll_number)) HAVING COUNT(*) > 1"
+  );
+  for (const grp of dupRolls) {
+    const rows = await db.query(
+      'SELECT id FROM students WHERE UPPER(TRIM(roll_number)) = ? ORDER BY id ASC',
+      [grp.norm_roll]
+    );
+    for (const dup of rows.slice(1)) {
+      await db.execute('UPDATE students SET roll_number = NULL WHERE id = ?', [dup.id]);
+      clearedRolls += 1;
+    }
+  }
+
+  // 3. Deduplicate admins by case-insensitive email (keep oldest id)
+  const dupAdmins = await db.query(
+    'SELECT LOWER(TRIM(email)) AS norm_email FROM admins GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1'
+  );
+  for (const grp of dupAdmins) {
+    const rows = await db.query(
+      'SELECT id FROM admins WHERE LOWER(TRIM(email)) = ? ORDER BY id ASC',
+      [grp.norm_email]
+    );
+    for (const dup of rows.slice(1)) {
+      await db.execute('DELETE FROM admins WHERE id = ?', [dup.id]);
+      removedAdmins += 1;
+    }
+  }
+
+  // 4. Deduplicate notes sharing identical SHA-256 file_hash (keep oldest id)
+  const dupHashes = await db.query(
+    "SELECT file_hash FROM notes WHERE file_hash IS NOT NULL AND TRIM(file_hash) <> '' GROUP BY file_hash HAVING COUNT(*) > 1"
+  );
+  for (const grp of dupHashes) {
+    const rows = await db.query(
+      'SELECT id FROM notes WHERE file_hash = ? ORDER BY id ASC',
+      [grp.file_hash]
+    );
+    for (const dup of rows.slice(1)) {
+      await db.execute('DELETE FROM notes WHERE id = ?', [dup.id]);
+      removedNotes += 1;
+    }
+  }
+
+  // 5. Normalize stored email casing & optimize DB storage
+  await db.execute('UPDATE students SET email = LOWER(TRIM(email)) WHERE email <> LOWER(TRIM(email))').catch(() => {});
+  await db.execute('UPDATE admins SET email = LOWER(TRIM(email)) WHERE email <> LOWER(TRIM(email))').catch(() => {});
+
+  try {
+    if (db.getClientType() === 'postgres') {
+      await db.query('ANALYZE');
+    } else if (db.getClientType() === 'sqlite') {
+      await db.query('PRAGMA optimize');
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  const summary = `Removed ${removedStudents} dup students, ${removedAdmins} dup admins, ${removedNotes} dup notes; cleared ${clearedRolls} dup roll numbers.`;
+  await logAudit({
+    actorEmail,
+    actorRole,
+    action: 'DATABASE_DEDUP_CLEANUP',
+    targetType: 'database',
+    details: summary,
+    ipAddress,
+  });
+
+  const report = await getDatabaseIntegrityReport();
+  return {
+    summary,
+    removed: { students: removedStudents, admins: removedAdmins, notes: removedNotes, clearedRolls },
+    report,
+  };
+}
+
 module.exports = {
   getAutoMaintenanceStatus,
   updateAutoMaintenanceConfig,
@@ -242,4 +406,6 @@ module.exports = {
   runAutoMaintenanceNow,
   checkAndRunDueMaintenance,
   startAutoMaintenanceScheduler,
+  getDatabaseIntegrityReport,
+  cleanupDuplicateIdentities,
 };

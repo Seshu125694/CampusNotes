@@ -12,6 +12,8 @@ const {
   updateAutoMaintenanceConfig,
   unlockMaintenanceTestingWindow,
   runAutoMaintenanceNow,
+  getDatabaseIntegrityReport,
+  cleanupDuplicateIdentities,
 } = require('../services/maintenanceService');
 const { extendAdminSignupWindow } = require('./authController');
 const { sanitizeText } = require('../middleware/validate');
@@ -575,6 +577,31 @@ async function unlockAdminSignup(req, res) {
   }
 }
 
+async function getDatabaseIntegrity(_req, res) {
+  try {
+    const report = await getDatabaseIntegrityReport();
+    return res.json({ integrity: report });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to inspect database integrity' });
+  }
+}
+
+async function runDatabaseCleanup(req, res) {
+  try {
+    const result = await cleanupDuplicateIdentities({
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      ipAddress: req.ip,
+    });
+    return res.json({
+      message: result.summary,
+      ...result,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to clean duplicate records' });
+  }
+}
+
 module.exports = {
   getAnalytics,
   listStudents,
@@ -599,4 +626,6 @@ module.exports = {
   updateAutoMaintenanceSchedule,
   unlockMaintenanceOneHour,
   unlockAdminSignup,
+  getDatabaseIntegrity,
+  runDatabaseCleanup,
 };

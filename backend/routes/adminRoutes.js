@@ -33,5 +33,7 @@ router.post('/maintenance/run-now', adminController.runMaintenanceCycle);
 router.post('/maintenance/schedule', adminController.updateAutoMaintenanceSchedule);
 router.post('/maintenance/unlock-1h', adminController.unlockMaintenanceOneHour);
 router.post('/maintenance/unlock-admin-signup', adminController.unlockAdminSignup);
+router.get('/database/integrity', adminController.getDatabaseIntegrity);
+router.post('/database/cleanup', adminController.runDatabaseCleanup);
 
 module.exports = router;

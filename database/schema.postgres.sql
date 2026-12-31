@@ -300,6 +300,9 @@ ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS registration_used INTEGER NO
 -- Performance, Partial, Lower-Case Email, JSONB & Full-Text Search Indexes
 CREATE INDEX IF NOT EXISTS idx_students_email ON students(email);
 CREATE INDEX IF NOT EXISTS idx_students_email_lower ON students(LOWER(email));
+CREATE INDEX IF NOT EXISTS idx_admins_email_lower ON admins(LOWER(email));
+CREATE INDEX IF NOT EXISTS idx_students_roll_upper ON students(UPPER(roll_number)) WHERE roll_number IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_notes_file_hash ON notes(file_hash) WHERE file_hash IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_notes_status ON notes(status);
 CREATE INDEX IF NOT EXISTS idx_notes_subject ON notes(subject_id);
 CREATE INDEX IF NOT EXISTS idx_notes_approved_created ON notes(created_at DESC) WHERE status = 'approved';

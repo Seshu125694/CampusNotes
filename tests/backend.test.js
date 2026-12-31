@@ -1118,3 +1118,44 @@ test('Admin account creation window opens for 5 minutes and locks until 5/1/2027
   // Cleanup test admin row
   await db.execute('DELETE FROM admins WHERE email = ?', [adminEmail]);
 });
+
+test('Database integrity report and duplicate identity cleanup remove case-insensitive duplicates', async () => {
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@campusnotes.edu', password: 'Admin@123', role: 'admin' }),
+  });
+  const admin = await adminLogin.json();
+
+  // Seed duplicate mixed-case student email directly to simulate legacy dirty data
+  const baseEmail = `dedup-${Date.now()}@campusnotes.edu`;
+  const roll = `DEDUP-${Date.now().toString().slice(-5)}`;
+  await db.execute(
+    'INSERT INTO students (full_name, email, password_hash, roll_number) VALUES (?, ?, ?, ?)',
+    ['Original Student', baseEmail, 'hash1', roll]
+  );
+  await db.execute(
+    'INSERT INTO students (full_name, email, password_hash, roll_number) VALUES (?, ?, ?, ?)',
+    ['Duplicate Student', baseEmail.toUpperCase(), 'hash2', `${roll}-2`]
+  );
+
+  const reportRes = await fetch(`${baseUrl}/api/admin/database/integrity`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
+  });
+  assert.equal(reportRes.status, 200);
+  const reportJson = await reportRes.json();
+  assert.ok(reportJson.integrity.duplicates.studentEmails >= 1);
+
+  const cleanupRes = await fetch(`${baseUrl}/api/admin/database/cleanup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+    body: JSON.stringify({}),
+  });
+  assert.equal(cleanupRes.status, 200);
+  const cleanupJson = await cleanupRes.json();
+  assert.ok(cleanupJson.removed.students >= 1);
+  assert.equal(cleanupJson.report.duplicates.studentEmails, 0);
+
+  // Cleanup test row
+  await db.execute('DELETE FROM students WHERE LOWER(email) = ?', [baseEmail]);
+});
