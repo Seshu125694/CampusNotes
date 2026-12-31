@@ -325,22 +325,50 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
+          <button
+            type="button"
+            onClick={() => setTab('uploads')}
+            className={`text-left px-4 py-3 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 border border-white/25 kpi-indigo-flow hover:-translate-y-0.5 transition-all cursor-pointer ${
+              tab === 'uploads' ? 'ring-2 ring-white/80' : ''
+            }`}
+          >
             <p className="text-[11px] uppercase font-bold text-indigo-100">Uploads</p>
-            <p className="text-2xl font-bold text-white">{stats?.uploadsCount ?? myNotes.length}</p>
-          </div>
-          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
-            <p className="text-[11px] uppercase font-bold text-emerald-200">Impact</p>
-            <p className="text-2xl font-bold text-emerald-300">{stats?.totalDownloadsReceived ?? 0}</p>
-          </div>
-          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
-            <p className="text-[11px] uppercase font-bold text-amber-200">Bookmarks</p>
-            <p className="text-2xl font-bold text-amber-300">{bookmarks.length}</p>
-          </div>
-          <div className="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
-            <p className="text-[11px] uppercase font-bold text-cyan-200">Downloads</p>
-            <p className="text-2xl font-bold text-cyan-200">{history.length}</p>
-          </div>
+            <p className="text-2xl font-extrabold text-white">{stats?.uploadsCount ?? myNotes.length}</p>
+            <p className="text-[10px] text-indigo-100/85 mt-0.5">Flow • View uploads</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('standing')}
+            className={`text-left px-4 py-3 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 border border-white/25 kpi-emerald-shimmer hover:-translate-y-0.5 transition-all cursor-pointer ${
+              tab === 'standing' ? 'ring-2 ring-white/80' : ''
+            }`}
+          >
+            <p className="text-[11px] uppercase font-bold text-emerald-100">Impact</p>
+            <p className="text-2xl font-extrabold text-white">{stats?.totalDownloadsReceived ?? 0}</p>
+            <p className="text-[10px] text-emerald-100/85 mt-0.5">Shimmer • Standing</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('bookmarks')}
+            className={`text-left px-4 py-3 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 border border-white/25 kpi-amber-pulse hover:-translate-y-0.5 transition-all cursor-pointer ${
+              tab === 'bookmarks' ? 'ring-2 ring-white/80' : ''
+            }`}
+          >
+            <p className="text-[11px] uppercase font-bold text-amber-100">Bookmarks</p>
+            <p className="text-2xl font-extrabold text-white">{bookmarks.length}</p>
+            <p className="text-[10px] text-amber-100/85 mt-0.5">Scan • Saved notes</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('history')}
+            className={`text-left px-4 py-3 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 border border-white/25 kpi-sky-wave hover:-translate-y-0.5 transition-all cursor-pointer ${
+              tab === 'history' ? 'ring-2 ring-white/80' : ''
+            }`}
+          >
+            <p className="text-[11px] uppercase font-bold text-sky-100">Downloads</p>
+            <p className="text-2xl font-extrabold text-white">{history.length}</p>
+            <p className="text-[10px] text-sky-100/85 mt-0.5">Wave • View history</p>
+          </button>
         </div>
       </div>
 
