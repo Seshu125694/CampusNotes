@@ -36,6 +36,8 @@ const GRADE_POINTS = [
 
 const STUDY_STATS_KEY = 'campusnotes_pomodoro_stats';
 const SGPA_ROWS_KEY = 'campusnotes_sgpa_rows';
+const CGPA_SEMS_KEY = 'campusnotes_cgpa_semesters';
+const CALC_META_KEY = 'campusnotes_calc_meta';
 
 export default function StudyToolsPage() {
   const { showToast } = useToast();
@@ -55,7 +57,18 @@ export default function StudyToolsPage() {
     }
   });
 
-  // SGPA calculator state
+  // SGPA & CGPA calculator state (Sri Vasavi Engineering College — V18 / V20 / V21)
+  const [calcMode, setCalcMode] = useState('sgpa'); // 'sgpa' | 'cgpa'
+  const [calcMeta, setCalcMeta] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CALC_META_KEY));
+      if (saved && saved.program && saved.regulation) return saved;
+    } catch {
+      // Fallback below
+    }
+    return { program: 'B.Tech', regulation: 'V20' };
+  });
+
   const [rows, setRows] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(SGPA_ROWS_KEY));
@@ -64,16 +77,39 @@ export default function StudyToolsPage() {
       // Fallback below
     }
     return [
-      { id: 1, name: 'Data Structures & Algorithms', credits: 4, grade: 9 },
-      { id: 2, name: 'Database Management Systems', credits: 4, grade: 8 },
-      { id: 3, name: 'Operating Systems', credits: 4, grade: 9 },
-      { id: 4, name: 'Cloud Computing Lab', credits: 2, grade: 10 },
+      { id: 1, name: 'Data Structures & Algorithms', credits: 3, grade: 9 },
+      { id: 2, name: 'Database Management Systems', credits: 3, grade: 8 },
+      { id: 3, name: 'Operating Systems', credits: 3, grade: 9 },
+      { id: 4, name: 'Cloud Computing Lab', credits: 1.5, grade: 10 },
+    ];
+  });
+
+  const [semesters, setSemesters] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CGPA_SEMS_KEY));
+      if (Array.isArray(saved) && saved.length > 0) return saved;
+    } catch {
+      // Fallback below
+    }
+    return [
+      { id: 1, name: 'Semester 1 (1-1)', credits: 19.5, sgpa: 8.42 },
+      { id: 2, name: 'Semester 2 (1-2)', credits: 19.5, sgpa: 8.68 },
+      { id: 3, name: 'Semester 3 (2-1)', credits: 21.5, sgpa: 8.85 },
+      { id: 4, name: 'Semester 4 (2-2)', credits: 21.5, sgpa: 9.02 },
     ];
   });
 
   useEffect(() => {
     localStorage.setItem(SGPA_ROWS_KEY, JSON.stringify(rows));
   }, [rows]);
+
+  useEffect(() => {
+    localStorage.setItem(CGPA_SEMS_KEY, JSON.stringify(semesters));
+  }, [semesters]);
+
+  useEffect(() => {
+    localStorage.setItem(CALC_META_KEY, JSON.stringify(calcMeta));
+  }, [calcMeta]);
 
   useEffect(() => {
     if (!running) return;
@@ -121,20 +157,43 @@ export default function StudyToolsPage() {
     );
   }, [query]);
 
-  const { totalCredits, sgpa } = useMemo(() => {
+  const { totalCredits, sgpaWeightedSum, sgpa, sgpaEquivalentPct } = useMemo(() => {
     let creditsSum = 0;
     let weightedSum = 0;
     for (const r of rows) {
-      const c = Number(r.credits) || 0;
-      const g = Number(r.grade) || 0;
+      const c = Math.max(0, Number(r.credits) || 0);
+      const g = Math.max(0, Math.min(10, Number(r.grade) || 0));
       creditsSum += c;
       weightedSum += c * g;
     }
+    const val = creditsSum > 0 ? weightedSum / creditsSum : 0;
+    const eqPct = val > 0 ? Math.max(0, Math.min(100, (val - 0.75) * 10)) : 0;
     return {
       totalCredits: creditsSum,
-      sgpa: creditsSum > 0 ? weightedSum / creditsSum : 0,
+      sgpaWeightedSum: weightedSum,
+      sgpa: val,
+      sgpaEquivalentPct: eqPct,
     };
   }, [rows]);
+
+  const { totalSemCredits, cgpaWeightedSum, cgpa, equivalentPct } = useMemo(() => {
+    let creditsSum = 0;
+    let weightedSum = 0;
+    for (const s of semesters) {
+      const c = Math.max(0, Number(s.credits) || 0);
+      const si = Math.max(0, Math.min(10, Number(s.sgpa) || 0));
+      creditsSum += c;
+      weightedSum += c * si;
+    }
+    const val = creditsSum > 0 ? weightedSum / creditsSum : 0;
+    const eqPct = val > 0 ? Math.max(0, Math.min(100, (val - 0.75) * 10)) : 0;
+    return {
+      totalSemCredits: creditsSum,
+      cgpaWeightedSum: weightedSum,
+      cgpa: val,
+      equivalentPct: eqPct,
+    };
+  }, [semesters]);
 
   const totalModeSeconds = currentMode.minutes * 60;
   const pct = totalModeSeconds > 0 ? (totalModeSeconds - secondsLeft) / totalModeSeconds : 0;
@@ -358,102 +417,353 @@ export default function StudyToolsPage() {
           </div>
         </div>
       ) : tab === 'sgpa' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white border border-indigo-100 rounded-2xl p-6 space-y-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="font-editorial text-2xl font-bold text-indigo-950">Semester Courses</h2>
-              <button
-                type="button"
-                onClick={() =>
-                  setRows((prev) => [
-                    ...prev,
-                    { id: Date.now(), name: `Course ${prev.length + 1}`, credits: 3, grade: 8 },
-                  ])
-                }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Course
-              </button>
+        <div className="space-y-5">
+          {/* Official Regulation Notice */}
+          <div className="bg-gradient-to-r from-indigo-50 via-white to-violet-50 border border-indigo-200 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                Sri Vasavi Engineering College, Tadepalligudem — Academic Regulations
+              </p>
+              <h2 className="font-editorial text-xl font-bold text-indigo-950">
+                SGPA, CGPA &amp; Equivalent Percentage Calculator
+              </h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Applicable for <strong>B.Tech, M.Tech &amp; MBA</strong> under <strong>V18, V20 &amp; V21</strong> regulations (2018-19 admitted batch onwards).
+                Formula: <span className="font-code text-indigo-800">SGPA(Si) = Σ(Ci×Gi)/ΣCi</span> •{' '}
+                <span className="font-code text-indigo-800">CGPA = Σ(Ci×Si)/ΣCi</span> •{' '}
+                <span className="font-code text-emerald-700 font-semibold">Percentage = (CGPA − 0.75) × 10</span>
+              </p>
             </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                value={calcMeta.program}
+                onChange={(e) => setCalcMeta((m) => ({ ...m, program: e.target.value }))}
+                aria-label="Program"
+                className="h-9 px-3 rounded-xl border border-indigo-200 bg-white text-xs font-bold text-indigo-900"
+              >
+                <option value="B.Tech">B.Tech</option>
+                <option value="M.Tech">M.Tech</option>
+                <option value="MBA">MBA</option>
+              </select>
+              <select
+                value={calcMeta.regulation}
+                onChange={(e) => setCalcMeta((m) => ({ ...m, regulation: e.target.value }))}
+                aria-label="Regulation"
+                className="h-9 px-3 rounded-xl border border-indigo-200 bg-white text-xs font-bold text-indigo-900"
+              >
+                <option value="V18">V18 (2018-19+)</option>
+                <option value="V20">V20 (2020-21+)</option>
+                <option value="V21">V21 (2021-22+)</option>
+              </select>
+            </div>
+          </div>
 
-            <div className="space-y-3">
-              {rows.map((row) => (
-                <div
-                  key={row.id}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-slate-50 border border-slate-100"
-                >
-                  <input
-                    type="text"
-                    value={row.name}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r))
-                      )
-                    }
-                    className="sm:col-span-6 px-3 py-2 rounded-lg border border-indigo-100 bg-white text-sm"
-                  />
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={row.credits}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((r) => (r.id === row.id ? { ...r, credits: e.target.value } : r))
-                      )
-                    }
-                    className="sm:col-span-2 px-3 py-2 rounded-lg border border-indigo-100 bg-white text-sm font-code"
-                  />
-                  <select
-                    value={row.grade}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((r) =>
-                          r.id === row.id ? { ...r, grade: Number(e.target.value) } : r
-                        )
-                      )
-                    }
-                    className="sm:col-span-3 px-2.5 py-2 rounded-lg border border-indigo-100 bg-white text-xs font-semibold"
-                  >
-                    {GRADE_POINTS.map((g) => (
-                      <option key={g.value} value={g.value}>
-                        {g.label}
-                      </option>
-                    ))}
-                  </select>
+          {/* SGPA / CGPA Mode Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCalcMode('sgpa')}
+              className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                calcMode === 'sgpa'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+              }`}
+            >
+              SGPA Calculator (Course-wise Si)
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalcMode('cgpa')}
+              className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                calcMode === 'cgpa'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-white border border-emerald-100 text-slate-700 hover:bg-emerald-50'
+              }`}
+            >
+              CGPA &amp; Percentage (Semester-wise)
+            </button>
+          </div>
+
+          {calcMode === 'sgpa' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 bg-white border border-indigo-100 rounded-2xl p-6 space-y-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-editorial text-2xl font-bold text-indigo-950">Semester Courses (SGPA)</h3>
+                    <p className="text-xs text-slate-500">Enter credits (Ci, decimals like 1.5 supported) and grade point (Gi).</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (totalCredits <= 0) {
+                          showToast('Add valid credits first.', 'error');
+                          return;
+                        }
+                        setSemesters((prev) => [
+                          ...prev,
+                          {
+                            id: Date.now(),
+                            name: `Semester ${prev.length + 1}`,
+                            credits: Number(totalCredits.toFixed(2)),
+                            sgpa: Number(sgpa.toFixed(2)),
+                          },
+                        ]);
+                        setCalcMode('cgpa');
+                        showToast(`Added SGPA ${sgpa.toFixed(2)} (${totalCredits} cr) to CGPA calculator.`);
+                      }}
+                      className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100 whitespace-nowrap"
+                    >
+                      Send to CGPA
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRows((prev) => [
+                          ...prev,
+                          { id: Date.now(), name: `Course ${prev.length + 1}`, credits: 3, grade: 8 },
+                        ])
+                      }
+                      className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Course
+                    </button>
+                  </div>
+                </div>
+
+                <div className="hidden sm:grid sm:grid-cols-12 gap-2.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="sm:col-span-6">Course Name</span>
+                  <span className="sm:col-span-2">Credits (Ci)</span>
+                  <span className="sm:col-span-3">Grade (Gi)</span>
+                  <span className="sm:col-span-1 text-center">Del</span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {rows.map((row) => (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-slate-50 border border-slate-100"
+                    >
+                      <input
+                        type="text"
+                        value={row.name}
+                        placeholder="Course name"
+                        onChange={(e) =>
+                          setRows((prev) =>
+                            prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r))
+                          )
+                        }
+                        className="sm:col-span-6 px-3 py-2 rounded-lg border border-indigo-100 bg-white text-sm"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        max="20"
+                        step="0.5"
+                        value={row.credits}
+                        aria-label="Credits Ci"
+                        onChange={(e) =>
+                          setRows((prev) =>
+                            prev.map((r) => (r.id === row.id ? { ...r, credits: e.target.value } : r))
+                          )
+                        }
+                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-indigo-100 bg-white text-sm font-code"
+                      />
+                      <select
+                        value={row.grade}
+                        aria-label="Grade point Gi"
+                        onChange={(e) =>
+                          setRows((prev) =>
+                            prev.map((r) =>
+                              r.id === row.id ? { ...r, grade: Number(e.target.value) } : r
+                            )
+                          )
+                        }
+                        className="sm:col-span-3 px-2.5 py-2 rounded-lg border border-indigo-100 bg-white text-xs font-semibold"
+                      >
+                        {GRADE_POINTS.map((g) => (
+                          <option key={g.value} value={g.value}>
+                            {g.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setRows((prev) => prev.filter((r) => r.id !== row.id))}
+                        className="sm:col-span-1 p-2 rounded-lg text-rose-600 hover:bg-rose-50 flex justify-center"
+                        aria-label="Remove course"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-br from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-7 flex flex-col justify-between shadow-lg">
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-indigo-200">
+                      SGPA (Si) • {calcMeta.program} {calcMeta.regulation}
+                    </p>
+                    <p className="text-6xl font-extrabold mt-2">{sgpa.toFixed(2)}</p>
+                    <p className="text-xs text-indigo-100 mt-1 font-code">
+                      Σ(Ci × Gi) / ΣCi = {sgpaWeightedSum.toFixed(2)} / {totalCredits.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-white/12 border border-white/20">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+                      Equivalent % (if CGPA = {sgpa.toFixed(2)})
+                    </p>
+                    <p className="text-2xl font-extrabold mt-0.5">{sgpaEquivalentPct.toFixed(2)}%</p>
+                    <p className="text-[11px] font-code text-indigo-100">({sgpa.toFixed(2)} − 0.75) × 10</p>
+                  </div>
+                </div>
+                <div className="mt-6 pt-5 border-t border-white/20 space-y-1 text-sm">
+                  <p>
+                    Total Credits (ΣCi): <span className="font-bold">{totalCredits.toFixed(2)}</span>
+                  </p>
+                  <p>
+                    Weighted Points Σ(Ci×Gi): <span className="font-bold">{sgpaWeightedSum.toFixed(2)}</span>
+                  </p>
+                  <p>
+                    Courses Counted: <span className="font-bold">{rows.length}</span>
+                  </p>
+                  <p className="text-xs text-indigo-200 pt-2">
+                    Saved automatically on this device for offline access.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 bg-white border border-emerald-100 rounded-2xl p-6 space-y-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-editorial text-2xl font-bold text-emerald-950">
+                      All Semesters (CGPA &amp; Percentage)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Enter total credits (Ci) and SGPA (Si) for each semester in your programme.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setRows((prev) => prev.filter((r) => r.id !== row.id))}
-                    className="sm:col-span-1 p-2 rounded-lg text-rose-600 hover:bg-rose-50 flex justify-center"
-                    aria-label="Remove course"
+                    onClick={() =>
+                      setSemesters((prev) => [
+                        ...prev,
+                        { id: Date.now(), name: `Semester ${prev.length + 1}`, credits: 20, sgpa: 8.5 },
+                      ])
+                    }
+                    className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 whitespace-nowrap"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Plus className="w-3.5 h-3.5" /> Add Semester
                   </button>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          <div className="bg-gradient-to-br from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-7 flex flex-col justify-between shadow-lg">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-indigo-200">
-                Estimated Semester GPA
-              </p>
-              <p className="text-6xl font-extrabold mt-2">{sgpa.toFixed(2)}</p>
-              <p className="text-sm text-indigo-100 mt-1">Out of 10.00 scale</p>
+                <div className="hidden sm:grid sm:grid-cols-12 gap-2.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="sm:col-span-6">Semester</span>
+                  <span className="sm:col-span-2">Credits (Ci)</span>
+                  <span className="sm:col-span-3">SGPA (Si)</span>
+                  <span className="sm:col-span-1 text-center">Del</span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {semesters.map((sem) => (
+                    <div
+                      key={sem.id}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-emerald-50/50 border border-emerald-100"
+                    >
+                      <input
+                        type="text"
+                        value={sem.name}
+                        placeholder="Semester name"
+                        onChange={(e) =>
+                          setSemesters((prev) =>
+                            prev.map((s) => (s.id === sem.id ? { ...s, name: e.target.value } : s))
+                          )
+                        }
+                        className="sm:col-span-6 px-3 py-2 rounded-lg border border-emerald-200 bg-white text-sm"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        max="40"
+                        step="0.5"
+                        value={sem.credits}
+                        aria-label="Semester credits Ci"
+                        onChange={(e) =>
+                          setSemesters((prev) =>
+                            prev.map((s) => (s.id === sem.id ? { ...s, credits: e.target.value } : s))
+                          )
+                        }
+                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-emerald-200 bg-white text-sm font-code"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        max="10"
+                        step="0.01"
+                        value={sem.sgpa}
+                        aria-label="Semester SGPA Si"
+                        onChange={(e) =>
+                          setSemesters((prev) =>
+                            prev.map((s) => (s.id === sem.id ? { ...s, sgpa: e.target.value } : s))
+                          )
+                        }
+                        className="sm:col-span-3 px-3 py-2 rounded-lg border border-emerald-200 bg-white text-sm font-code font-bold text-emerald-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSemesters((prev) => prev.filter((s) => s.id !== sem.id))}
+                        className="sm:col-span-1 p-2 rounded-lg text-rose-600 hover:bg-rose-50 flex justify-center"
+                        aria-label="Remove semester"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-br from-emerald-700 via-teal-700 to-indigo-800 text-white rounded-3xl p-7 flex flex-col justify-between shadow-lg">
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">
+                      Cumulative GPA • {calcMeta.program} {calcMeta.regulation}
+                    </p>
+                    <p className="text-6xl font-extrabold mt-2">{cgpa.toFixed(2)}</p>
+                    <p className="text-xs text-emerald-100 mt-1 font-code">
+                      Σ(Ci × Si) / ΣCi = {cgpaWeightedSum.toFixed(2)} / {totalSemCredits.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-white/15 border border-white/25">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">
+                      Equivalent Percentage ({calcMeta.regulation})
+                    </p>
+                    <p className="text-4xl font-extrabold mt-1">{equivalentPct.toFixed(2)}%</p>
+                    <p className="text-[11px] font-code text-emerald-100 mt-1">
+                      ({cgpa.toFixed(2)} − 0.75) × 10 = {equivalentPct.toFixed(2)}%
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-6 pt-5 border-t border-white/20 space-y-1 text-sm">
+                  <p>
+                    Total Credits (ΣCi): <span className="font-bold">{totalSemCredits.toFixed(2)}</span>
+                  </p>
+                  <p>
+                    Weighted Sum Σ(Ci×Si): <span className="font-bold">{cgpaWeightedSum.toFixed(2)}</span>
+                  </p>
+                  <p>
+                    Semesters Counted: <span className="font-bold">{semesters.length}</span>
+                  </p>
+                  <p className="text-[11px] text-emerald-100 pt-2">
+                    Sri Vasavi Engineering College (V18/V20/V21 — 2018-19 batch onwards).
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className="mt-6 pt-5 border-t border-white/20 space-y-1 text-sm">
-              <p>
-                Total Credits: <span className="font-bold">{totalCredits}</span>
-              </p>
-              <p>
-                Courses Counted: <span className="font-bold">{rows.length}</span>
-              </p>
-              <p className="text-xs text-indigo-200 pt-2">
-                Saved automatically in this device for offline access.
-              </p>
-            </div>
-          </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
