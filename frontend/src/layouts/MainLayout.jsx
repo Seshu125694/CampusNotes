@@ -305,13 +305,13 @@ export default function MainLayout({ children }) {
             <PerformanceBooster compact />
             <LanguageSelector compact />
             <a
-              href="/downloads/CampusNotes-v4.0-hilo-release.apk"
+              href="/downloads/CampusNotes-v4.0-hilo.apk"
               download="CampusNotes-v4.0-hilo.apk"
               onClick={() => setMobileOpen(false)}
               className="mt-2 h-10 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 text-slate-950 text-xs font-extrabold shadow-[0_0_14px_rgba(0,245,255,0.4)]"
             >
               <Smartphone className="w-4 h-4" />
-              Download Android APK (v4.0-hilo)
+              Download Android APK (v4.0-hilo • 6.58 MB)
             </a>
             {user ? (
               <button
@@ -366,12 +366,12 @@ export default function MainLayout({ children }) {
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
             <a
-              href="/downloads/CampusNotes-v4.0-hilo-release.apk"
+              href="/downloads/CampusNotes-v4.0-hilo.apk"
               download="CampusNotes-v4.0-hilo.apk"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-950 border border-cyan-400/60 text-cyan-200 font-bold shadow-[0_0_12px_rgba(0,245,255,0.28)] hover:bg-slate-900 transition-colors"
             >
               <Smartphone className="w-3.5 h-3.5 text-cyan-300" />
-              Download APK (v4.0-hilo)
+              Download APK (v4.0-hilo • 6.58 MB)
             </a>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
               <span

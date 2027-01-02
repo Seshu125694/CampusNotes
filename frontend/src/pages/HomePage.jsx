@@ -115,7 +115,7 @@ export default function HomePage() {
                   View Plans
                 </Link>
                 <a
-                  href="/downloads/CampusNotes-v4.0-hilo-release.apk"
+                  href="/downloads/CampusNotes-v4.0-hilo.apk"
                   download="CampusNotes-v4.0-hilo.apk"
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/15 border border-white/30 backdrop-blur-md text-white text-sm font-bold hover:bg-white/25 transition-all active:scale-95 shrink-0"
                 >
@@ -140,7 +140,7 @@ export default function HomePage() {
                   View Plans
                 </Link>
                 <a
-                  href="/downloads/CampusNotes-v4.0-hilo-release.apk"
+                  href="/downloads/CampusNotes-v4.0-hilo.apk"
                   download="CampusNotes-v4.0-hilo.apk"
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/15 border border-white/30 backdrop-blur-md text-white text-sm font-bold hover:bg-white/25 transition-all active:scale-95 shrink-0"
                 >
