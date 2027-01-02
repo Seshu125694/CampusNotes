@@ -334,8 +334,8 @@ export default function StudyToolsPage() {
                   onClick={() => switchMode(m)}
                   className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
                     modeId === m.id
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {m.label} ({m.minutes}m)
@@ -466,8 +466,8 @@ export default function StudyToolsPage() {
               onClick={() => setCalcMode('sgpa')}
               className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 calcMode === 'sgpa'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               SGPA Calculator (Course-wise Si)
@@ -477,8 +477,8 @@ export default function StudyToolsPage() {
               onClick={() => setCalcMode('cgpa')}
               className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 calcMode === 'cgpa'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white border border-emerald-100 text-slate-700 hover:bg-emerald-50'
+                  ? 'bg-teal-700 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               CGPA &amp; Percentage (Semester-wise)
@@ -525,7 +525,7 @@ export default function StudyToolsPage() {
                           { id: Date.now(), name: `Course ${prev.length + 1}`, credits: 3, grade: 8 },
                         ])
                       }
-                      className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 whitespace-nowrap"
+                      className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Course
                     </button>
