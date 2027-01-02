@@ -95,7 +95,7 @@ export default function MainLayout({ children }) {
               </div>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="notranslate hidden md:flex items-center gap-1">
               <NavLink to="/" end className={navLinkClass}>
                 <BookOpen className="w-4 h-4 shrink-0" />
                 {t('nav.library', 'Library')}
@@ -234,7 +234,7 @@ export default function MainLayout({ children }) {
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="notranslate flex items-center gap-1.5 shrink-0">
                 <Link
                   to="/auth?mode=login"
                   className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-fuchsia-400/55 bg-slate-900/75 text-fuchsia-200 text-xs font-bold shadow-[0_0_12px_rgba(255,46,196,0.28)] hover:bg-fuchsia-500/20 hover:border-fuchsia-300 transition-all whitespace-nowrap shrink-0"

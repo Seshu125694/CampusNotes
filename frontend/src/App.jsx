@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { PerformanceProvider } from './context/PerformanceContext';
 import MainLayout from './layouts/MainLayout';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -20,9 +20,15 @@ import NotFoundPage from './pages/NotFoundPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
+  const { language, retranslatePage } = useLanguage();
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [pathname]);
+    if (language !== 'en') {
+      const id = window.setTimeout(() => retranslatePage(), 350);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [pathname, language, retranslatePage]);
   return null;
 }
 
