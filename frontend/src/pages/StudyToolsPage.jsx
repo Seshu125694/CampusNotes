@@ -398,9 +398,9 @@ export default function StudyToolsPage() {
               <p className="text-xs uppercase font-bold text-indigo-100">Completed Sprints</p>
               <p className="text-3xl font-extrabold mt-1">{stats.sessions}</p>
             </div>
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white">
-              <p className="text-xs uppercase font-bold text-emerald-100">Focused Minutes</p>
-              <p className="text-3xl font-extrabold mt-1">{stats.minutes} min</p>
+            <div className="p-4 rounded-xl bg-white border border-slate-200 text-slate-900">
+              <p className="text-xs uppercase font-bold text-slate-500">Focused Minutes</p>
+              <p className="text-3xl font-extrabold mt-1 text-slate-900">{stats.minutes} min</p>
             </div>
             <button
               type="button"
@@ -477,7 +477,7 @@ export default function StudyToolsPage() {
               onClick={() => setCalcMode('cgpa')}
               className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 calcMode === 'cgpa'
-                  ? 'bg-teal-700 text-white shadow-xs'
+                  ? 'bg-slate-900 text-white shadow-xs'
                   : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
@@ -638,10 +638,10 @@ export default function StudyToolsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-white border border-emerald-100 rounded-2xl p-6 space-y-4 shadow-sm">
+              <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-editorial text-2xl font-bold text-emerald-950">
+                    <h3 className="font-editorial text-2xl font-bold text-slate-900">
                       All Semesters (CGPA &amp; Percentage)
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -656,7 +656,7 @@ export default function StudyToolsPage() {
                         { id: Date.now(), name: `Semester ${prev.length + 1}`, credits: 20, sgpa: 8.5 },
                       ])
                     }
-                    className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 whitespace-nowrap"
+                    className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 whitespace-nowrap transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add Semester
                   </button>
@@ -673,7 +673,7 @@ export default function StudyToolsPage() {
                   {semesters.map((sem) => (
                     <div
                       key={sem.id}
-                      className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-emerald-50/50 border border-emerald-100"
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-slate-50 border border-slate-200"
                     >
                       <input
                         type="text"
@@ -684,7 +684,7 @@ export default function StudyToolsPage() {
                             prev.map((s) => (s.id === sem.id ? { ...s, name: e.target.value } : s))
                           )
                         }
-                        className="sm:col-span-6 px-3 py-2 rounded-lg border border-emerald-200 bg-white text-sm"
+                        className="sm:col-span-6 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm"
                       />
                       <input
                         type="number"
@@ -698,7 +698,7 @@ export default function StudyToolsPage() {
                             prev.map((s) => (s.id === sem.id ? { ...s, credits: e.target.value } : s))
                           )
                         }
-                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-emerald-200 bg-white text-sm font-code"
+                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-code"
                       />
                       <input
                         type="number"
@@ -712,7 +712,7 @@ export default function StudyToolsPage() {
                             prev.map((s) => (s.id === sem.id ? { ...s, sgpa: e.target.value } : s))
                           )
                         }
-                        className="sm:col-span-3 px-3 py-2 rounded-lg border border-emerald-200 bg-white text-sm font-code font-bold text-emerald-800"
+                        className="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-code font-bold text-slate-900"
                       />
                       <button
                         type="button"
@@ -727,28 +727,28 @@ export default function StudyToolsPage() {
                 </div>
               </div>
 
-              <div className="bg-gradient-to-br from-emerald-700 via-teal-700 to-indigo-800 text-white rounded-3xl p-7 flex flex-col justify-between shadow-lg">
+              <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-7 flex flex-col justify-between shadow-sm">
                 <div className="space-y-4">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Cumulative GPA • {calcMeta.program} {calcMeta.regulation}
                     </p>
                     <p className="text-6xl font-extrabold mt-2">{cgpa.toFixed(2)}</p>
-                    <p className="text-xs text-emerald-100 mt-1 font-code">
+                    <p className="text-xs text-slate-300 mt-1 font-code">
                       Σ(Ci × Si) / ΣCi = {cgpaWeightedSum.toFixed(2)} / {totalSemCredits.toFixed(2)}
                     </p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-white/15 border border-white/25">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">
+                  <div className="p-4 rounded-xl bg-white/10 border border-white/15">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
                       Equivalent Percentage ({calcMeta.regulation})
                     </p>
                     <p className="text-4xl font-extrabold mt-1">{equivalentPct.toFixed(2)}%</p>
-                    <p className="text-[11px] font-code text-emerald-100 mt-1">
+                    <p className="text-[11px] font-code text-slate-300 mt-1">
                       ({cgpa.toFixed(2)} − 0.75) × 10 = {equivalentPct.toFixed(2)}%
                     </p>
                   </div>
                 </div>
-                <div className="mt-6 pt-5 border-t border-white/20 space-y-1 text-sm">
+                <div className="mt-6 pt-5 border-t border-white/15 space-y-1 text-sm">
                   <p>
                     Total Credits (ΣCi): <span className="font-bold">{totalSemCredits.toFixed(2)}</span>
                   </p>
@@ -758,7 +758,7 @@ export default function StudyToolsPage() {
                   <p>
                     Semesters Counted: <span className="font-bold">{semesters.length}</span>
                   </p>
-                  <p className="text-[11px] text-emerald-100 pt-2">
+                  <p className="text-[11px] text-slate-400 pt-2">
                     Sri Vasavi Engineering College (V18 / V21 / V23 / V26 regulations).
                   </p>
                 </div>
