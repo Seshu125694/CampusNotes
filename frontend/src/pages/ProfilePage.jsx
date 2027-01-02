@@ -114,6 +114,10 @@ export default function ProfilePage() {
   const recentUploads = profileData?.recentUploads || [];
   const recentActivity = profileData?.recentActivity || [];
 
+  const roleLabel = String(u.role || (isAdmin ? 'admin' : 'student'))
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
   const initials = (u.fullName || 'CN')
     .split(' ')
     .map((p) => p[0])
@@ -191,7 +195,7 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[11px] font-bold uppercase tracking-wider">
                   {isAdmin ? <ShieldCheck className="w-3.5 h-3.5" /> : <GraduationCap className="w-3.5 h-3.5" />}
-                  {isAdmin ? `${u.role || 'Admin'} Account` : 'Student Account'}
+                  {isAdmin ? `${roleLabel} Account` : 'Student Account'}
                 </span>
                 {isStudent && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-300/25 border border-amber-200/40 text-amber-100 text-[11px] font-bold uppercase">
@@ -220,35 +224,35 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto sm:justify-end shrink-0">
             <button
               type="button"
               onClick={loadDetails}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/25 transition-colors disabled:opacity-60"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/30 transition-colors whitespace-nowrap disabled:opacity-60"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
             {isAdmin ? (
               <Link
                 to="/admin"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 shadow-sm"
+                className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-white text-indigo-700 text-xs font-bold border border-white hover:bg-indigo-50 shadow-sm whitespace-nowrap transition-colors"
               >
-                <ShieldCheck className="w-4 h-4" /> Admin Console
+                <ShieldCheck className="w-4 h-4 shrink-0" /> Admin Console
               </Link>
             ) : (
               <>
                 <Link
                   to="/dashboard"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 shadow-sm"
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-white text-indigo-700 text-xs font-bold border border-white hover:bg-indigo-50 shadow-sm whitespace-nowrap transition-colors"
                 >
-                  <LayoutDashboard className="w-4 h-4" /> Study Space
+                  <LayoutDashboard className="w-4 h-4 shrink-0" /> Study Space
                 </Link>
                 <Link
                   to="/upload"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300 shadow-sm"
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold border border-amber-300 hover:bg-amber-300 shadow-sm whitespace-nowrap transition-colors"
                 >
-                  <Upload className="w-4 h-4" /> Upload
+                  <Upload className="w-4 h-4 shrink-0" /> Upload Notes
                 </Link>
               </>
             )}
@@ -327,17 +331,17 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100"
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 whitespace-nowrap shrink-0"
                 >
-                  <Edit3 className="w-3.5 h-3.5" /> Edit Profile
+                  <Edit3 className="w-3.5 h-3.5 shrink-0" /> Edit Profile
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50"
+                  className="h-9 inline-flex items-center justify-center gap-1 px-3.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
-                  <X className="w-3.5 h-3.5" /> Cancel
+                  <X className="w-3.5 h-3.5 shrink-0" /> Cancel
                 </button>
               )}
             </div>
@@ -445,7 +449,7 @@ export default function ProfilePage() {
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5" /> Account Role
                   </p>
-                  <p className="font-bold text-indigo-700 mt-1 capitalize">{u.role || (isAdmin ? 'admin' : 'student')}</p>
+                  <p className="font-bold text-indigo-700 mt-1">{roleLabel}</p>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
@@ -507,7 +511,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setShowPwForm((prev) => !prev)}
-                className="px-3.5 py-1.5 rounded-xl border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-50"
+                className="h-9 inline-flex items-center justify-center px-3.5 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 whitespace-nowrap shrink-0"
               >
                 {showPwForm ? 'Hide Form' : 'Change Password'}
               </button>

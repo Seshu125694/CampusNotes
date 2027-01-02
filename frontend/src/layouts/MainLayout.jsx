@@ -59,7 +59,7 @@ export default function MainLayout({ children }) {
   };
 
   const navLinkClass = ({ isActive }) =>
-    `inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 active:scale-95 ${
+    `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ${
       isActive
         ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
         : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
@@ -199,10 +199,10 @@ export default function MainLayout({ children }) {
                       .join('')
                       .toUpperCase()}
                   </div>
-                  <div className="leading-tight">
-                    <p className="text-sm font-bold text-slate-800">{user.fullName}</p>
-                    <p className="text-[11px] font-semibold text-indigo-600">
-                      {isAdmin ? 'Administrator • Profile' : `${user.departmentCode || 'Student'} • Profile`}
+                  <div className="leading-tight min-w-0">
+                    <p className="text-sm font-bold text-slate-800 whitespace-nowrap truncate max-w-[140px]">{user.fullName}</p>
+                    <p className="text-[11px] font-semibold text-indigo-600 whitespace-nowrap">
+                      {isAdmin ? 'Admin Profile' : `${user.departmentCode || 'Student'} Profile`}
                     </p>
                   </div>
                 </Link>

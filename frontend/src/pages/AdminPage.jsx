@@ -697,22 +697,24 @@ export default function AdminPage() {
                       {st.is_active ? 'Active' : 'Suspended'}
                     </span>
                   </td>
-                  <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => handleViewStudentDetails(st.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> View Details
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyKey === `toggle-${st.id}`}
-                      onClick={() => handleToggleStudent(st.id)}
-                      className="px-3 py-1.5 rounded-lg border border-[#E5E0D5] text-xs font-semibold hover:bg-[#FAF8F4] disabled:opacity-60"
-                    >
-                      {busyKey === `toggle-${st.id}` ? 'Updating…' : st.is_active ? 'Suspend' : 'Activate'}
-                    </button>
+                  <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleViewStudentDetails(st.id)}
+                        className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 whitespace-nowrap"
+                      >
+                        <Eye className="w-3.5 h-3.5 shrink-0" /> View Details
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyKey === `toggle-${st.id}`}
+                        onClick={() => handleToggleStudent(st.id)}
+                        className="h-8 inline-flex items-center justify-center px-3 rounded-lg border border-[#E5E0D5] bg-white text-slate-700 text-xs font-semibold hover:bg-[#FAF8F4] disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {busyKey === `toggle-${st.id}` ? 'Updating…' : st.is_active ? 'Suspend' : 'Activate'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
