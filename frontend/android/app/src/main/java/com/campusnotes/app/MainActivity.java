@@ -35,7 +35,7 @@ public class MainActivity extends BridgeActivity {
 
         // Fit content cleanly within system bars, camera cutouts, and IME keyboard across all Android versions
         View rootView = findViewById(android.R.id.content);
-        rootView.setBackgroundColor(Color.parseColor("#312E81"));
+        rootView.setBackgroundColor(Color.parseColor("#020617"));
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, windowInsets) -> {
             Insets systemInsets = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars()

@@ -71,14 +71,14 @@ export default function PerformanceBooster({ compact = false }) {
 
   if (compact) {
     return (
-      <div className="space-y-2 pt-2 mt-1 border-t border-indigo-100">
+      <div className="space-y-2 pt-2 mt-1 border-t border-cyan-400/20">
         <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5" /> Anti-Lag &amp; Booster
           </span>
           <span
             className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              boostEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+              boostEnabled ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50' : 'bg-slate-800 text-slate-300'
             }`}
           >
             {boostEnabled ? 'BOOST ON' : 'STANDARD'}
@@ -90,8 +90,8 @@ export default function PerformanceBooster({ compact = false }) {
             onClick={toggleBoost}
             className={`h-9 px-2.5 rounded-xl text-xs font-bold border transition-colors ${
               boostEnabled
-                ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-white text-slate-700 border-indigo-100'
+                ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/70'
+                : 'bg-slate-900/80 text-slate-200 border-slate-700'
             }`}
           >
             {boostEnabled ? 'Anti-Lag: ON' : 'Anti-Lag: OFF'}

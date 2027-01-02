@@ -19,8 +19,8 @@ export default function LanguageSelector({ compact = false }) {
 
   if (compact) {
     return (
-      <div className="notranslate space-y-1.5 pt-2 mt-1 border-t border-indigo-100">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 px-1">
+      <div className="notranslate space-y-1.5 pt-2 mt-1 border-t border-cyan-400/20">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5 px-1">
           <Globe className="w-3.5 h-3.5" />
           {t('lang.title', 'Language')}
         </p>
@@ -34,12 +34,12 @@ export default function LanguageSelector({ compact = false }) {
                 onClick={() => setLanguage(lang.code)}
                 className={`h-9 px-2.5 rounded-xl text-xs font-bold flex items-center justify-between border transition-colors ${
                   active
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-600 shadow-sm'
-                    : 'bg-white text-slate-700 border-indigo-100 hover:bg-indigo-50'
+                    ? 'bg-cyan-500/25 text-white border-cyan-400/70 shadow-[0_0_10px_rgba(0,245,255,0.3)]'
+                    : 'bg-slate-900/80 text-slate-200 border-slate-700 hover:bg-slate-800'
                 }`}
               >
                 <span className="truncate">{lang.nativeName}</span>
-                {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                {active && <Check className="w-3.5 h-3.5 shrink-0 text-cyan-300" />}
               </button>
             );
           })}

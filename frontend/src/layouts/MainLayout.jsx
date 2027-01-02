@@ -87,10 +87,10 @@ export default function MainLayout({ children }) {
                 className="w-9 h-9 rounded-xl ring-2 ring-cyan-400/60 shadow-[0_0_16px_rgba(0,245,255,0.45)] group-hover:scale-105 group-hover:rotate-3 transition-all duration-200 shrink-0"
               />
               <div className="leading-tight shrink-0">
-                <span className="notranslate font-editorial text-[19px] font-bold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-fuchsia-300 bg-clip-text text-transparent block leading-none whitespace-nowrap drop-shadow-[0_0_10px_rgba(0,245,255,0.5)]">
+                <span className="notranslate font-editorial text-[18px] sm:text-[19px] font-bold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-fuchsia-300 bg-clip-text text-transparent block leading-none whitespace-nowrap drop-shadow-[0_0_10px_rgba(0,245,255,0.5)]">
                   CampusNotes
                 </span>
-                <span className="text-[9px] font-bold text-cyan-300/90 tracking-[0.14em] uppercase block mt-0.5 whitespace-nowrap">
+                <span className="hidden sm:block text-[9px] font-bold text-cyan-300/90 tracking-[0.14em] uppercase mt-0.5 whitespace-nowrap">
                   Academic Commons
                 </span>
               </div>
@@ -135,8 +135,12 @@ export default function MainLayout({ children }) {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PerformanceBooster />
-            <LanguageSelector />
+            <div className="hidden md:block shrink-0">
+              <PerformanceBooster />
+            </div>
+            <div className="hidden md:block shrink-0">
+              <LanguageSelector />
+            </div>
             {isStudent && (
               <div className="relative">
                 <button
@@ -154,7 +158,7 @@ export default function MainLayout({ children }) {
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white border border-indigo-100 rounded-2xl shadow-2xl shadow-indigo-900/10 overflow-hidden z-50 animate-fade-up">
+                  <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[4.25rem] sm:top-auto sm:mt-2 w-auto sm:w-80 bg-white border border-indigo-100 rounded-2xl shadow-2xl shadow-indigo-900/10 overflow-hidden z-50 animate-fade-up">
                     <div className="px-4 py-2.5 border-b border-indigo-50 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-fuchsia-50">
                       <span className="text-xs font-bold uppercase tracking-wider text-indigo-800">
                         Notifications
@@ -238,14 +242,14 @@ export default function MainLayout({ children }) {
               <div className="notranslate flex items-center gap-1.5 shrink-0">
                 <Link
                   to="/auth?mode=login"
-                  className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-fuchsia-400/55 bg-slate-900/75 text-fuchsia-200 text-xs font-bold shadow-[0_0_12px_rgba(255,46,196,0.28)] hover:bg-fuchsia-500/20 hover:border-fuchsia-300 transition-all whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3 rounded-xl border border-fuchsia-400/55 bg-slate-900/75 text-fuchsia-200 text-xs font-bold shadow-[0_0_12px_rgba(255,46,196,0.28)] hover:bg-fuchsia-500/20 hover:border-fuchsia-300 transition-all whitespace-nowrap shrink-0"
                 >
                   <LogIn className="w-3.5 h-3.5 shrink-0" />
                   {t('nav.signIn', 'Sign In')}
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 text-xs font-extrabold border border-cyan-200/70 shadow-[0_0_16px_rgba(0,255,163,0.48)] hover:brightness-110 transition-all whitespace-nowrap shrink-0"
+                  className="h-9 inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 text-xs font-extrabold border border-cyan-200/70 shadow-[0_0_16px_rgba(0,255,163,0.48)] hover:brightness-110 transition-all whitespace-nowrap shrink-0"
                 >
                   <UserPlus className="w-3.5 h-3.5 shrink-0" />
                   {t('nav.joinNow', 'Join Now')}
@@ -265,7 +269,7 @@ export default function MainLayout({ children }) {
         </div>
 
         {mobileOpen && (
-          <div className="relative z-10 md:hidden border-t border-cyan-400/25 bg-slate-950/98 px-4 py-3 space-y-1.5">
+          <div className="relative z-10 md:hidden border-t border-cyan-400/25 bg-slate-950/98 px-4 py-3 space-y-1.5 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
             <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
               <BookOpen className="w-4 h-4 shrink-0" /> {t('nav.library', 'Library')}
             </NavLink>
