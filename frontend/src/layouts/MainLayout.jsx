@@ -63,7 +63,7 @@ export default function MainLayout({ children }) {
   };
 
   const navLinkClass = ({ isActive }) =>
-    `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ${
+    `h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ${
       isActive
         ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
         : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
@@ -75,25 +75,25 @@ export default function MainLayout({ children }) {
     >
       {/* Frosted Glass Navbar */}
       <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/85 backdrop-blur-xl shadow-xs pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2.5 group">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 lg:gap-5 min-w-0">
+            <Link to="/" className="flex items-center gap-2.5 group shrink-0">
               <img
                 src="/icon-192.png"
                 alt="CampusNotes logo"
-                className="w-10 h-10 rounded-xl shadow-md shadow-indigo-500/30 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200"
+                className="w-9 h-9 rounded-xl shadow-md shadow-indigo-500/30 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200 shrink-0"
               />
-              <div>
-                <span className="notranslate font-editorial text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent block leading-none">
+              <div className="leading-tight shrink-0">
+                <span className="notranslate font-editorial text-[19px] font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent block leading-none whitespace-nowrap">
                   CampusNotes
                 </span>
-                <span className="text-[10px] font-bold text-indigo-500 tracking-widest uppercase">
+                <span className="text-[9px] font-bold text-indigo-500 tracking-[0.14em] uppercase block mt-0.5 whitespace-nowrap">
                   Academic Commons
                 </span>
               </div>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1.5">
+            <nav className="hidden md:flex items-center gap-1">
               <NavLink to="/" end className={navLinkClass}>
                 <BookOpen className="w-4 h-4 shrink-0" />
                 {t('nav.library', 'Library')}
@@ -131,7 +131,7 @@ export default function MainLayout({ children }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <PerformanceBooster />
             <LanguageSelector />
             {isStudent && (
@@ -139,7 +139,7 @@ export default function MainLayout({ children }) {
                 <button
                   type="button"
                   onClick={() => setNotifOpen((prev) => !prev)}
-                  className="relative p-2.5 rounded-xl border border-indigo-100 bg-white hover:bg-indigo-50 text-indigo-700 transition-all active:scale-95"
+                  className="relative h-9 w-9 inline-flex items-center justify-center rounded-xl border border-indigo-100 bg-white hover:bg-indigo-50 text-indigo-700 transition-all"
                   aria-label="Notifications"
                 >
                   <Bell className="w-4 h-4" />
@@ -188,14 +188,14 @@ export default function MainLayout({ children }) {
             )}
 
             {user ? (
-              <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-indigo-100">
+              <div className="hidden sm:flex items-center gap-1.5 pl-2.5 ml-0.5 border-l border-indigo-100 shrink-0">
                 <Link
                   to="/profile"
-                  className="flex items-center gap-2.5 rounded-xl px-2 py-1 hover:bg-indigo-50/80 transition-colors"
+                  className="flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-indigo-50/80 transition-colors shrink-0"
                   title="View Profile & Details"
                 >
                   <div
-                    className="notranslate w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white shrink-0"
+                    className="notranslate w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white shrink-0"
                     style={{ backgroundColor: user.avatarColor || '#4F46E5' }}
                   >
                     {user.fullName
@@ -205,9 +205,9 @@ export default function MainLayout({ children }) {
                       .join('')
                       .toUpperCase()}
                   </div>
-                  <div className="leading-tight min-w-0">
-                    <p className="text-sm font-bold text-slate-800 whitespace-nowrap truncate max-w-[140px]">{user.fullName}</p>
-                    <p className="text-[11px] font-semibold text-indigo-600 whitespace-nowrap">
+                  <div className="leading-tight min-w-0 hidden lg:block">
+                    <p className="text-[13px] font-bold text-slate-800 whitespace-nowrap truncate max-w-[125px]">{user.fullName}</p>
+                    <p className="text-[10px] font-semibold text-indigo-600 whitespace-nowrap">
                       {isAdmin ? t('nav.adminProfile', 'Admin Profile') : t('nav.studentProfile', `${user.departmentCode || 'Student'} Profile`)}
                     </p>
                   </div>
@@ -216,7 +216,7 @@ export default function MainLayout({ children }) {
                   <button
                     type="button"
                     onClick={lockApp}
-                    className="p-2 rounded-xl text-indigo-600 hover:bg-indigo-50 transition-all active:scale-95"
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl text-indigo-600 hover:bg-indigo-50 transition-all shrink-0"
                     title="Lock App with Security Pass"
                   >
                     <Lock className="w-4 h-4" />
@@ -225,26 +225,26 @@ export default function MainLayout({ children }) {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="ml-1 p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-all active:scale-95"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-all shrink-0"
                   title="Sign out"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <Link
                   to="/auth?mode=login"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs sm:text-sm font-semibold hover:bg-indigo-50 transition-all whitespace-nowrap"
+                  className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs font-semibold hover:bg-indigo-50 transition-all whitespace-nowrap shrink-0"
                 >
-                  <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <LogIn className="w-3.5 h-3.5 shrink-0" />
                   {t('nav.signIn', 'Sign In')}
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs sm:text-sm font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/30 ring-2 ring-emerald-200/70 whitespace-nowrap"
+                  className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/30 ring-2 ring-emerald-200/70 whitespace-nowrap shrink-0"
                 >
-                  <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <UserPlus className="w-3.5 h-3.5 shrink-0" />
                   {t('nav.joinNow', 'Join Now')}
                 </Link>
               </div>

@@ -123,7 +123,7 @@ export default function PerformanceBooster({ compact = false }) {
         title="Anti-Lag & Speed Booster"
       >
         <Zap className={`w-3.5 h-3.5 shrink-0 ${boostEnabled ? 'text-emerald-600 fill-emerald-500' : 'text-amber-600'}`} />
-        <span className="hidden xl:inline">{boostEnabled ? 'Boost ON' : 'Boost'}</span>
+        <span className="hidden 2xl:inline">{boostEnabled ? 'Boost ON' : 'Boost'}</span>
       </button>
 
       {open && (

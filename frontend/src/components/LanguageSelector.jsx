@@ -62,8 +62,8 @@ export default function LanguageSelector({ compact = false }) {
         ) : (
           <Globe className="w-3.5 h-3.5 shrink-0" />
         )}
-        <span className="hidden xl:inline">{currentLanguage.nativeName}</span>
-        <span className="xl:hidden">{currentLanguage.short}</span>
+        <span className="hidden 2xl:inline">{currentLanguage.nativeName}</span>
+        <span className="2xl:hidden">{currentLanguage.short}</span>
         <ChevronDown className="w-3 h-3 shrink-0 opacity-70" />
       </button>
 
