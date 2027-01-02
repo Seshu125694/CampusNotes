@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, SlidersHorizontal, Upload, Crown, UserPlus, BookMarked, RotateCcw } from 'lucide-react';
+import { Search, SlidersHorizontal, Upload, Crown, UserPlus, BookMarked, RotateCcw, Smartphone } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useNotes } from '../hooks/useNotes';
@@ -114,6 +114,14 @@ export default function HomePage() {
                   <Crown className="w-4 h-4 text-amber-300" />
                   View Plans
                 </Link>
+                <a
+                  href="/downloads/CampusNotes-v4.0-hilo-release.apk"
+                  download="CampusNotes-v4.0-hilo.apk"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-950/70 border border-cyan-400/60 text-cyan-200 text-sm font-bold hover:bg-slate-900 shadow-[0_0_16px_rgba(0,245,255,0.28)] transition-all shrink-0"
+                >
+                  <Smartphone className="w-4 h-4 text-cyan-300" />
+                  Get APK
+                </a>
               </div>
             ) : (
               <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
@@ -131,6 +139,14 @@ export default function HomePage() {
                   <Crown className="w-4 h-4 text-amber-300" />
                   View Plans
                 </Link>
+                <a
+                  href="/downloads/CampusNotes-v4.0-hilo-release.apk"
+                  download="CampusNotes-v4.0-hilo.apk"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-950/70 border border-cyan-400/60 text-cyan-200 text-sm font-bold hover:bg-slate-900 shadow-[0_0_16px_rgba(0,245,255,0.28)] transition-all shrink-0"
+                >
+                  <Smartphone className="w-4 h-4 text-cyan-300" />
+                  Get APK
+                </a>
               </div>
             )}
           </div>
