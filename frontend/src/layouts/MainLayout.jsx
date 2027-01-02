@@ -20,12 +20,15 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { api } from '../services/api';
 import SecurityLockOverlay from '../components/SecurityLockOverlay';
 import AtmosphereOverlay from '../components/AtmosphereOverlay';
+import LanguageSelector from '../components/LanguageSelector';
 
 export default function MainLayout({ children }) {
   const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy, securityPass, lockApp } = useAuth();
+  const { t } = useLanguage();
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [apiHealth, setApiHealth] = useState({ status: 'checking', database: '', autoMaintenance: null, maintenance: null });
@@ -80,7 +83,7 @@ export default function MainLayout({ children }) {
                 className="w-10 h-10 rounded-xl shadow-md shadow-indigo-500/30 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200"
               />
               <div>
-                <span className="font-editorial text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent block leading-none">
+                <span className="notranslate font-editorial text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent block leading-none">
                   CampusNotes
                 </span>
                 <span className="text-[10px] font-bold text-indigo-500 tracking-widest uppercase">
@@ -91,43 +94,44 @@ export default function MainLayout({ children }) {
 
             <nav className="hidden md:flex items-center gap-1.5">
               <NavLink to="/" end className={navLinkClass}>
-                <BookOpen className="w-4 h-4" />
-                Library
+                <BookOpen className="w-4 h-4 shrink-0" />
+                {t('nav.library', 'Library')}
               </NavLink>
               <NavLink to="/community" className={navLinkClass}>
-                <Trophy className="w-4 h-4" />
-                Community
+                <Trophy className="w-4 h-4 shrink-0" />
+                {t('nav.community', 'Community')}
               </NavLink>
               <NavLink to="/tools" className={navLinkClass}>
-                <Wrench className="w-4 h-4" />
-                Study Tools
+                <Wrench className="w-4 h-4 shrink-0" />
+                {t('nav.tools', 'Study Tools')}
               </NavLink>
               <NavLink to="/plans" className={navLinkClass}>
-                <Crown className="w-4 h-4" />
-                Plans
+                <Crown className="w-4 h-4 shrink-0" />
+                {t('nav.plans', 'Plans')}
               </NavLink>
               {isStudent && (
                 <>
                   <NavLink to="/upload" className={navLinkClass}>
-                    <Upload className="w-4 h-4" />
-                    Upload Notes
+                    <Upload className="w-4 h-4 shrink-0" />
+                    {t('nav.upload', 'Upload Notes')}
                   </NavLink>
                   <NavLink to="/dashboard" className={navLinkClass}>
-                    <LayoutDashboard className="w-4 h-4" />
-                    My Study Space
+                    <LayoutDashboard className="w-4 h-4 shrink-0" />
+                    {t('nav.dashboard', 'My Study Space')}
                   </NavLink>
                 </>
               )}
               {isAdmin && (
                 <NavLink to="/admin" className={navLinkClass}>
-                  <ShieldCheck className="w-4 h-4" />
-                  Admin Console
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  {t('nav.admin', 'Admin Console')}
                 </NavLink>
               )}
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <LanguageSelector />
             {isStudent && (
               <div className="relative">
                 <button
@@ -189,7 +193,7 @@ export default function MainLayout({ children }) {
                   title="View Profile & Details"
                 >
                   <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white"
+                    className="notranslate w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white shrink-0"
                     style={{ backgroundColor: user.avatarColor || '#4F46E5' }}
                   >
                     {user.fullName
@@ -202,7 +206,7 @@ export default function MainLayout({ children }) {
                   <div className="leading-tight min-w-0">
                     <p className="text-sm font-bold text-slate-800 whitespace-nowrap truncate max-w-[140px]">{user.fullName}</p>
                     <p className="text-[11px] font-semibold text-indigo-600 whitespace-nowrap">
-                      {isAdmin ? 'Admin Profile' : `${user.departmentCode || 'Student'} Profile`}
+                      {isAdmin ? t('nav.adminProfile', 'Admin Profile') : t('nav.studentProfile', `${user.departmentCode || 'Student'} Profile`)}
                     </p>
                   </div>
                 </Link>
@@ -229,17 +233,17 @@ export default function MainLayout({ children }) {
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
                   to="/auth?mode=login"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs sm:text-sm font-semibold hover:bg-indigo-50 transition-all active:scale-95 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs sm:text-sm font-semibold hover:bg-indigo-50 transition-all whitespace-nowrap"
                 >
-                  <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  Sign In
+                  <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  {t('nav.signIn', 'Sign In')}
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs sm:text-sm font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/30 ring-2 ring-emerald-200/70 active:scale-95 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs sm:text-sm font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/30 ring-2 ring-emerald-200/70 whitespace-nowrap"
                 >
-                  <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  Join Now
+                  <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  {t('nav.joinNow', 'Join Now')}
                 </Link>
               </div>
             )}
@@ -258,44 +262,45 @@ export default function MainLayout({ children }) {
         {mobileOpen && (
           <div className="md:hidden border-t border-indigo-100 bg-white px-4 py-3 space-y-1.5">
             <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
-              <BookOpen className="w-4 h-4" /> Library
+              <BookOpen className="w-4 h-4 shrink-0" /> {t('nav.library', 'Library')}
             </NavLink>
             <NavLink to="/community" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-              <Trophy className="w-4 h-4" /> Community
+              <Trophy className="w-4 h-4 shrink-0" /> {t('nav.community', 'Community')}
             </NavLink>
             <NavLink to="/tools" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-              <Wrench className="w-4 h-4" /> Study Tools
+              <Wrench className="w-4 h-4 shrink-0" /> {t('nav.tools', 'Study Tools')}
             </NavLink>
             <NavLink to="/plans" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-              <Crown className="w-4 h-4" /> Plans
+              <Crown className="w-4 h-4 shrink-0" /> {t('nav.plans', 'Plans')}
             </NavLink>
             {isStudent && (
               <>
                 <NavLink to="/upload" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                  <Upload className="w-4 h-4" /> Upload Notes
+                  <Upload className="w-4 h-4 shrink-0" /> {t('nav.upload', 'Upload Notes')}
                 </NavLink>
                 <NavLink to="/dashboard" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                  <LayoutDashboard className="w-4 h-4" /> My Study Space
+                  <LayoutDashboard className="w-4 h-4 shrink-0" /> {t('nav.dashboard', 'My Study Space')}
                 </NavLink>
               </>
             )}
             {isAdmin && (
               <NavLink to="/admin" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                <ShieldCheck className="w-4 h-4" /> Admin Console
+                <ShieldCheck className="w-4 h-4 shrink-0" /> {t('nav.admin', 'Admin Console')}
               </NavLink>
             )}
             {user && (
               <NavLink to="/profile" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                <User className="w-4 h-4" /> My Profile
+                <User className="w-4 h-4 shrink-0" /> {t('nav.profile', 'My Profile')}
               </NavLink>
             )}
+            <LanguageSelector compact />
             {user ? (
               <button
                 type="button"
                 onClick={handleLogout}
                 className="w-full text-left px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 rounded-lg"
               >
-                Sign Out
+                {t('nav.signOut', 'Sign Out')}
               </button>
             ) : (
               <div className="pt-2 mt-1 border-t border-indigo-100 flex items-center gap-2">
@@ -304,14 +309,14 @@ export default function MainLayout({ children }) {
                   onClick={() => setMobileOpen(false)}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold"
                 >
-                  <LogIn className="w-4 h-4" /> Sign In
+                  <LogIn className="w-4 h-4" /> {t('nav.signIn', 'Sign In')}
                 </Link>
                 <Link
                   to="/auth?mode=register"
                   onClick={() => setMobileOpen(false)}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-bold shadow-sm"
                 >
-                  <UserPlus className="w-4 h-4" /> Join Now
+                  <UserPlus className="w-4 h-4" /> {t('nav.joinNow', 'Join Now')}
                 </Link>
               </div>
             )}

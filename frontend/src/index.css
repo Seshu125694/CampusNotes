@@ -369,3 +369,25 @@ html[data-atmosphere='storm'] body {
 html[data-atmosphere='nature'] body {
   background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 48%, #fefce8 100%);
 }
+
+/* Hide default Google Translate toolbar/banner so custom LanguageSelector controls translation cleanly */
+.goog-te-banner-frame.skiptranslate,
+.goog-te-balloon-frame,
+#goog-gt-tt,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+.VIpgJd-ZVi9od-l4eHX-hSRGPd,
+#google_translate_element {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+body {
+  top: 0 !important;
+  position: static !important;
+}
+
+font {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
