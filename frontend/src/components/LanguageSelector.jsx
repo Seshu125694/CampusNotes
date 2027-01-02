@@ -53,7 +53,7 @@ export default function LanguageSelector({ compact = false }) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 transition-colors whitespace-nowrap"
+        className="h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl border border-cyan-400/50 bg-slate-900/75 text-cyan-200 text-xs font-bold shadow-[0_0_12px_rgba(0,245,255,0.28)] hover:bg-cyan-500/20 hover:border-cyan-300 transition-all whitespace-nowrap"
         aria-label="Select website language"
         title="Translate website language"
       >

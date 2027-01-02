@@ -114,15 +114,15 @@ export default function PerformanceBooster({ compact = false }) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${
+        className={`h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl border text-xs font-bold transition-all whitespace-nowrap ${
           boostEnabled
-            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 shadow-xs'
-            : 'border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70'
+            ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200 shadow-[0_0_14px_rgba(0,255,163,0.45)] hover:bg-emerald-500/30'
+            : 'border-amber-400/55 bg-slate-900/75 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.3)] hover:bg-amber-500/20 hover:border-amber-300'
         }`}
         aria-label="Anti-Lag and Performance Booster"
         title="Anti-Lag & Speed Booster"
       >
-        <Zap className={`w-3.5 h-3.5 shrink-0 ${boostEnabled ? 'text-emerald-600 fill-emerald-500' : 'text-amber-600'}`} />
+        <Zap className={`w-3.5 h-3.5 shrink-0 ${boostEnabled ? 'text-emerald-300 fill-emerald-300' : 'text-amber-300'}`} />
         <span className="hidden 2xl:inline">{boostEnabled ? 'Boost ON' : 'Boost'}</span>
       </button>
 
