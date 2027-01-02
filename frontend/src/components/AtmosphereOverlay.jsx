@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { usePerformance } from '../context/PerformanceContext';
 
 function createBoltSegments(startX, width, height) {
   const segments = [];
@@ -33,6 +34,8 @@ function createBoltSegments(startX, width, height) {
 }
 
 export default function AtmosphereOverlay() {
+  const { boostEnabled, pauseWeather } = usePerformance();
+  const isDisabled = boostEnabled || pauseWeather;
   const [flashing, setFlashing] = useState(false);
   const [shaking, setShaking] = useState(false);
 
@@ -40,6 +43,7 @@ export default function AtmosphereOverlay() {
   const boltRef = useRef(null);
 
   useEffect(() => {
+    if (isDisabled) return undefined;
     document.documentElement.dataset.atmosphere = 'storm';
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return undefined;
@@ -364,7 +368,11 @@ export default function AtmosphereOverlay() {
       window.clearTimeout(shootingTimer);
       window.removeEventListener('resize', resize);
     };
-  }, []);
+  }, [isDisabled]);
+
+  if (isDisabled) {
+    return null;
+  }
 
   return (
     <div

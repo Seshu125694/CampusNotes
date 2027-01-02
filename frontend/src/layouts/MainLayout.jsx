@@ -25,6 +25,7 @@ import { api } from '../services/api';
 import SecurityLockOverlay from '../components/SecurityLockOverlay';
 import AtmosphereOverlay from '../components/AtmosphereOverlay';
 import LanguageSelector from '../components/LanguageSelector';
+import PerformanceBooster from '../components/PerformanceBooster';
 
 export default function MainLayout({ children }) {
   const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy, securityPass, lockApp } = useAuth();
@@ -131,6 +132,7 @@ export default function MainLayout({ children }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <PerformanceBooster />
             <LanguageSelector />
             {isStudent && (
               <div className="relative">
@@ -293,6 +295,7 @@ export default function MainLayout({ children }) {
                 <User className="w-4 h-4 shrink-0" /> {t('nav.profile', 'My Profile')}
               </NavLink>
             )}
+            <PerformanceBooster compact />
             <LanguageSelector compact />
             {user ? (
               <button

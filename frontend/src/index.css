@@ -391,3 +391,26 @@ font {
   background-color: transparent !important;
   box-shadow: none !important;
 }
+
+/* Anti-Lag / Performance Boost Mode: pause heavy animations & blurs for maximum FPS */
+html[data-perf='boost'] *,
+html[data-perf='boost'] *::before,
+html[data-perf='boost'] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-perf='boost'] header,
+html[data-perf='boost'] footer {
+  background-color: rgba(255, 255, 255, 0.98) !important;
+}
+
+html[data-perf='boost'] .kpi-amber-pulse::after,
+html[data-perf='boost'] .kpi-emerald-shimmer::after,
+html[data-perf='boost'] .kpi-indigo-flow::after,
+html[data-perf='boost'] .kpi-sky-wave::after,
+html[data-perf='boost'] .kpi-rose-beacon::after {
+  display: none !important;
+}
