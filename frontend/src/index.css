@@ -414,3 +414,38 @@ html[data-perf='boost'] .kpi-sky-wave::after,
 html[data-perf='boost'] .kpi-rose-beacon::after {
   display: none !important;
 }
+
+/* Special Navbar Video Animation Effects */
+@keyframes navbarVideoFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes navbarLightSweep {
+  0% { transform: translateX(0) skewX(-24deg); opacity: 0; }
+  12% { opacity: 0.9; }
+  45% { transform: translateX(460%) skewX(-24deg); opacity: 0.9; }
+  55% { opacity: 0; }
+  100% { transform: translateX(460%) skewX(-24deg); opacity: 0; }
+}
+
+@keyframes navbarEnergyBar {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.navbar-video-gradient {
+  background-size: 260% 260%;
+  animation: navbarVideoFlow 11s ease-in-out infinite;
+}
+
+.navbar-light-sweep {
+  animation: navbarLightSweep 6.5s ease-in-out infinite;
+}
+
+.navbar-energy-bar {
+  background: linear-gradient(90deg, #4f46e5, #06b6d4, #d946ef, #10b981, #f59e0b, #4f46e5);
+  background-size: 200% 100%;
+  animation: navbarEnergyBar 5s linear infinite;
+}

@@ -26,6 +26,7 @@ import SecurityLockOverlay from '../components/SecurityLockOverlay';
 import AtmosphereOverlay from '../components/AtmosphereOverlay';
 import LanguageSelector from '../components/LanguageSelector';
 import PerformanceBooster from '../components/PerformanceBooster';
+import NavbarVideoBackdrop from '../components/NavbarVideoBackdrop';
 
 export default function MainLayout({ children }) {
   const { user, isAdmin, isStudent, notifications, markAllNotificationsRead, logout, taxonomy, securityPass, lockApp } = useAuth();
@@ -73,9 +74,10 @@ export default function MainLayout({ children }) {
     <div
       className="relative isolate min-h-[100dvh] flex flex-col overflow-x-clip bg-gradient-to-br from-indigo-50/70 via-sky-50/50 to-fuchsia-50/60 text-slate-900 select-none pb-[env(safe-area-inset-bottom)]"
     >
-      {/* Frosted Glass Navbar */}
-      <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/85 backdrop-blur-xl shadow-xs pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      {/* Frosted Glass Navbar with Special Video Animation Backdrop */}
+      <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/80 backdrop-blur-xl shadow-xs pt-[env(safe-area-inset-top)]">
+        <NavbarVideoBackdrop />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-4 lg:gap-5 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 group shrink-0">
               <img
@@ -262,7 +264,7 @@ export default function MainLayout({ children }) {
         </div>
 
         {mobileOpen && (
-          <div className="md:hidden border-t border-indigo-100 bg-white px-4 py-3 space-y-1.5">
+          <div className="relative z-10 md:hidden border-t border-indigo-100 bg-white px-4 py-3 space-y-1.5">
             <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
               <BookOpen className="w-4 h-4 shrink-0" /> {t('nav.library', 'Library')}
             </NavLink>
