@@ -370,7 +370,11 @@ html[data-atmosphere='nature'] body {
   background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 48%, #fefce8 100%);
 }
 
-/* Hide default Google Translate toolbar/banner while keeping the widget container rendered off-screen */
+/* Hide ALL Google Translate top banner bars & wrapper frames so the navbar stays flush at top: 0 */
+body > .skiptranslate,
+body > .VIpgJd-ZVi9od-ORHb-OEVmcd,
+iframe.skiptranslate,
+.goog-te-banner-frame,
 .goog-te-banner-frame.skiptranslate,
 .goog-te-balloon-frame,
 #goog-gt-tt,
@@ -379,6 +383,9 @@ html[data-atmosphere='nature'] body {
 .VIpgJd-ZVi9od-l4eHX-hSRGPd {
   display: none !important;
   visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  overflow: hidden !important;
 }
 
 #google_translate_element {
@@ -392,8 +399,14 @@ html[data-atmosphere='nature'] body {
   pointer-events: none !important;
 }
 
+html,
 body {
   top: 0 !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+body {
   position: static !important;
 }
 
