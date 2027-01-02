@@ -17,7 +17,6 @@ import {
   Crown,
   UserPlus,
   User,
-  Smartphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -307,16 +306,6 @@ export default function MainLayout({ children }) {
             <PerformanceBooster compact />
             <LanguageSelector compact />
 
-            <a
-              href="/downloads/CampusNotes-v4.0-hilo.apk"
-              download="CampusNotes-v4.0-hilo.apk"
-              onClick={() => setMobileOpen(false)}
-              className="mt-2 h-10 w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors"
-            >
-              <Smartphone className="w-4 h-4" />
-              Download Android APK (v4.0-hilo)
-            </a>
-
             {user ? (
               <button
                 type="button"
@@ -371,16 +360,6 @@ export default function MainLayout({ children }) {
               <p className="text-sm text-slate-400 max-w-md leading-relaxed">
                 Your academic resources on one organized platform. Discover, preview, and share verified unit-wise notes, previous question papers, and lab manuals.
               </p>
-              <div className="pt-1">
-                <a
-                  href="/downloads/CampusNotes-v4.0-hilo.apk"
-                  download="CampusNotes-v4.0-hilo.apk"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white text-slate-900 text-xs font-bold hover:bg-indigo-50 transition-colors"
-                >
-                  <Smartphone className="w-4 h-4 text-indigo-700" />
-                  Download APK (v4.0-hilo)
-                </a>
-              </div>
             </div>
 
             <div className="space-y-2.5">

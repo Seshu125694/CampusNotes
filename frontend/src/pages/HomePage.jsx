@@ -7,7 +7,6 @@ import {
   Crown,
   UserPlus,
   RotateCcw,
-  Smartphone,
   ShieldCheck,
   BookOpen,
   FileCheck2,
@@ -193,14 +192,6 @@ export default function HomePage() {
                 <Crown className="w-4 h-4 text-amber-300" />
                 View Plans
               </Link>
-              <a
-                href="/downloads/CampusNotes-v4.0-hilo.apk"
-                download="CampusNotes-v4.0-hilo.apk"
-                className="h-12 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-semibold transition-colors whitespace-nowrap"
-              >
-                <Smartphone className="w-4 h-4 text-teal-300" />
-                Get APK
-              </a>
             </div>
           </div>
 
