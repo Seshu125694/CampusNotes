@@ -391,13 +391,15 @@ export default function AdminPage() {
             setTab('moderation');
             setNoteStatusFilter('pending');
           }}
-          className={`group text-left bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-2xl p-4 kpi-amber-pulse hover:-translate-y-0.5 transition-all cursor-pointer ${
-            tab === 'moderation' && noteStatusFilter === 'pending' ? 'ring-2 ring-offset-2 ring-amber-400' : ''
+          className={`text-left bg-white border rounded-xl p-4 hover:border-amber-300 transition-colors cursor-pointer ${
+            tab === 'moderation' && noteStatusFilter === 'pending'
+              ? 'border-amber-500 ring-2 ring-amber-200'
+              : 'border-slate-200'
           }`}
         >
-          <p className="text-xs font-bold uppercase tracking-wider text-amber-100">Pending Review</p>
-          <p className="text-3xl font-extrabold mt-1">{s.pendingNotes ?? 0}</p>
-          <p className="text-[10px] font-semibold text-amber-100/90 mt-1">Pulse • Open pending queue</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Pending Review</p>
+          <p className="text-3xl font-extrabold text-slate-900 mt-1">{s.pendingNotes ?? 0}</p>
+          <p className="text-[11px] text-slate-500 mt-1">Open pending queue →</p>
         </button>
         <button
           type="button"
@@ -405,46 +407,54 @@ export default function AdminPage() {
             setTab('moderation');
             setNoteStatusFilter('approved');
           }}
-          className={`group text-left bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md shadow-emerald-500/20 kpi-emerald-shimmer hover:-translate-y-0.5 transition-all cursor-pointer ${
-            tab === 'moderation' && noteStatusFilter === 'approved' ? 'ring-2 ring-offset-2 ring-emerald-400' : ''
+          className={`text-left bg-white border rounded-xl p-4 hover:border-emerald-300 transition-colors cursor-pointer ${
+            tab === 'moderation' && noteStatusFilter === 'approved'
+              ? 'border-emerald-500 ring-2 ring-emerald-200'
+              : 'border-slate-200'
           }`}
         >
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">Approved Notes</p>
-          <p className="text-3xl font-extrabold mt-1">{s.approvedNotes ?? 0}</p>
-          <p className="text-[10px] font-semibold text-emerald-100/90 mt-1">Shimmer • View live notes</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">Approved Notes</p>
+          <p className="text-3xl font-extrabold text-slate-900 mt-1">{s.approvedNotes ?? 0}</p>
+          <p className="text-[11px] text-slate-500 mt-1">View live notes →</p>
         </button>
         <button
           type="button"
           onClick={() => setTab('analytics')}
-          className={`group text-left bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white rounded-2xl p-4 shadow-md shadow-indigo-500/25 kpi-indigo-flow hover:-translate-y-0.5 transition-all cursor-pointer ${
-            tab === 'analytics' ? 'ring-2 ring-offset-2 ring-indigo-400' : ''
+          className={`text-left bg-white border rounded-xl p-4 hover:border-indigo-300 transition-colors cursor-pointer ${
+            tab === 'analytics'
+              ? 'border-indigo-500 ring-2 ring-indigo-200'
+              : 'border-slate-200'
           }`}
         >
-          <p className="text-xs font-bold uppercase tracking-wider text-indigo-100">Total Downloads</p>
-          <p className="text-3xl font-extrabold mt-1">{s.totalDownloads ?? 0}</p>
-          <p className="text-[10px] font-semibold text-indigo-100/90 mt-1">Flow • Open analytics</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Total Downloads</p>
+          <p className="text-3xl font-extrabold text-slate-900 mt-1">{s.totalDownloads ?? 0}</p>
+          <p className="text-[11px] text-slate-500 mt-1">Open analytics →</p>
         </button>
         <button
           type="button"
           onClick={() => setTab('students')}
-          className={`group text-left bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-4 kpi-sky-wave hover:-translate-y-0.5 transition-all cursor-pointer ${
-            tab === 'students' ? 'ring-2 ring-offset-2 ring-sky-400' : ''
+          className={`text-left bg-white border rounded-xl p-4 hover:border-sky-300 transition-colors cursor-pointer ${
+            tab === 'students'
+              ? 'border-sky-500 ring-2 ring-sky-200'
+              : 'border-slate-200'
           }`}
         >
-          <p className="text-xs font-bold uppercase tracking-wider text-sky-100">Active Students</p>
-          <p className="text-3xl font-extrabold mt-1">{s.activeStudents ?? 0}</p>
-          <p className="text-[10px] font-semibold text-sky-100/90 mt-1">Wave • Manage accounts</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">Active Students</p>
+          <p className="text-3xl font-extrabold text-slate-900 mt-1">{s.activeStudents ?? 0}</p>
+          <p className="text-[11px] text-slate-500 mt-1">Manage accounts →</p>
         </button>
         <button
           type="button"
           onClick={() => setTab('reports')}
-          className={`group text-left bg-gradient-to-br from-rose-500 to-pink-600 text-white rounded-2xl p-4 kpi-rose-beacon hover:-translate-y-0.5 transition-all cursor-pointer ${
-            tab === 'reports' ? 'ring-2 ring-offset-2 ring-rose-400' : ''
+          className={`text-left bg-white border rounded-xl p-4 hover:border-rose-300 transition-colors cursor-pointer ${
+            tab === 'reports'
+              ? 'border-rose-500 ring-2 ring-rose-200'
+              : 'border-slate-200'
           }`}
         >
-          <p className="text-xs font-bold uppercase tracking-wider text-rose-100">Open Reports</p>
-          <p className="text-3xl font-extrabold mt-1">{s.openReports ?? 0}</p>
-          <p className="text-[10px] font-semibold text-rose-100/90 mt-1">Beacon • Review reports</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Open Reports</p>
+          <p className="text-3xl font-extrabold text-slate-900 mt-1">{s.openReports ?? 0}</p>
+          <p className="text-[11px] text-slate-500 mt-1">Review reports →</p>
         </button>
       </div>
 

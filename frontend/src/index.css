@@ -3,8 +3,24 @@
 @layer base {
   :root {
     --font-serif: 'Newsreader', Georgia, serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* CampusNotes Professional SaaS Design Tokens */
+    --cn-navy: #0f172a;
+    --cn-slate: #1e293b;
+    --cn-accent: #3730a3;
+    --cn-accent-hover: #312e81;
+    --cn-accent-soft: #eef2ff;
+    --cn-teal: #0f766e;
+    --cn-teal-soft: #f0fdfa;
+    --cn-bg: #f8fafc;
+    --cn-surface: #ffffff;
+    --cn-border: #e2e8f0;
+    --cn-border-strong: #cbd5e1;
+    --cn-text: #0f172a;
+    --cn-text-muted: #475569;
+    --cn-text-subtle: #64748b;
   }
 
   html {
@@ -13,16 +29,30 @@
     -webkit-overflow-scrolling: touch;
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    background-color: var(--cn-bg);
   }
 
   body {
     font-family: var(--font-sans);
-    background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 45%, #fdf2f8 100%);
-    color: #0f172a;
+    background-color: var(--cn-bg);
+    color: var(--cn-text);
     min-height: 100dvh;
     overflow-x: clip;
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
+    top: 0 !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    position: static !important;
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-serif);
+    letter-spacing: -0.02em;
+  }
+
+  .font-code {
+    font-family: var(--font-mono);
   }
 
   button, a, [role="button"], select, input, textarea, label {
@@ -34,49 +64,26 @@
     cursor: pointer;
   }
 
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #4338ca;
+    outline-offset: 2px;
+  }
+
   /* Keep button hit-boxes stationary on press so edge clicks never miss */
   button:active:not(:disabled), a:active {
     transform: none !important;
-    filter: brightness(0.94);
-  }
-
-  h1, h2, .font-editorial {
-    font-family: var(--font-serif);
-  }
-
-  .font-code {
-    font-family: var(--font-mono);
-  }
-
-  /* Disable text editing / accidental caret & selection across read-only UI */
-  *:not(input):not(textarea):not(select) {
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    user-select: none;
-    caret-color: transparent;
-  }
-
-  input, textarea, select {
-    -webkit-user-select: text;
-    -moz-user-select: text;
-    user-select: text;
-    caret-color: auto;
   }
 }
 
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px) translateX(0px) scale(1);
-  }
-  50% {
-    transform: translateY(-14px) translateX(10px) scale(1.04);
-  }
-}
-
+/* Subtle SaaS Animations */
 @keyframes fadeUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -84,204 +91,11 @@
   }
 }
 
-@keyframes gradientFlow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-.animate-float-slow {
-  animation: floatSlow 7s ease-in-out infinite;
-}
-
-.animate-float-reverse {
-  animation: floatSlow 9s ease-in-out infinite reverse;
-}
-
 .animate-fade-up {
-  animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.animate-gradient {
-  background-size: 200% 200%;
-  animation: gradientFlow 10s ease infinite;
-}
-
-@keyframes lightningFlash {
-  0% {
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes thunderShake {
-  0%, 100% {
-    transform: translate(0, 0);
-  }
-  20% {
-    transform: translate(-2px, 1px);
-  }
-  40% {
-    transform: translate(2px, -1px);
-  }
-  60% {
-    transform: translate(-1px, 2px);
-  }
-  80% {
-    transform: translate(1px, -1px);
-  }
-}
-
-@keyframes cloudDrift {
-  0%, 100% {
-    transform: translateX(0px) translateY(0px);
-  }
-  50% {
-    transform: translateX(48px) translateY(14px);
-  }
-}
-
-.animate-lightning-flash {
-  animation: lightningFlash 220ms ease-out forwards;
-}
-
-.animate-thunder-shake {
-  animation: thunderShake 320ms ease-in-out;
-}
-
-.animate-cloud-drift {
-  animation: cloudDrift 18s ease-in-out infinite;
-}
-
-.animate-cloud-drift-reverse {
-  animation: cloudDrift 22s ease-in-out infinite reverse;
-}
-
-@keyframes auroraShift {
-  0%, 100% {
-    transform: translateX(-24px) translateY(0px) rotate(-3deg) scale(1);
-    opacity: 0.7;
-  }
-  50% {
-    transform: translateX(36px) translateY(18px) rotate(4deg) scale(1.08);
-    opacity: 1;
-  }
-}
-
-.animate-aurora {
-  animation: auroraShift 16s ease-in-out infinite;
-}
-
-.animate-aurora-reverse {
-  animation: auroraShift 20s ease-in-out infinite reverse;
-}
-
-/* Distinct, clearly visible per-color Admin KPI button animations */
-@keyframes kpiAmberPulse {
-  0%, 100% {
-    box-shadow: 0 10px 22px -6px rgba(245, 158, 11, 0.4), 0 0 0 0 rgba(251, 191, 36, 0.55);
-  }
-  50% {
-    box-shadow: 0 16px 32px -4px rgba(249, 115, 22, 0.65), 0 0 0 8px rgba(251, 191, 36, 0);
-  }
-}
-
-@keyframes kpiAmberScan {
-  0% {
-    transform: translateY(-140%);
-  }
-  65%, 100% {
-    transform: translateY(240%);
-  }
-}
-
-@keyframes kpiShimmerSweep {
-  0% {
-    transform: translateX(-140%) skewX(-22deg);
-  }
-  55%, 100% {
-    transform: translateX(260%) skewX(-22deg);
-  }
-}
-
-@keyframes kpiIndigoWave {
-  0% {
-    background-position: 0% 50%;
-    box-shadow: 0 10px 24px -6px rgba(99, 102, 241, 0.45);
-  }
-  50% {
-    background-position: 100% 50%;
-    box-shadow: 0 16px 32px -4px rgba(192, 38, 211, 0.55);
-  }
-  100% {
-    background-position: 0% 50%;
-    box-shadow: 0 10px 24px -6px rgba(99, 102, 241, 0.45);
-  }
-}
-
-@keyframes kpiIndigoRise {
-  0% {
-    transform: translateY(140%) skewY(-6deg);
-    opacity: 0;
-  }
-  40% {
-    opacity: 0.7;
-  }
-  100% {
-    transform: translateY(-160%) skewY(-6deg);
-    opacity: 0;
-  }
-}
-
-@keyframes kpiSkyWave {
-  0%, 100% {
-    box-shadow: 0 10px 22px -6px rgba(14, 165, 233, 0.4);
-  }
-  50% {
-    box-shadow: 0 16px 32px -4px rgba(37, 99, 235, 0.65);
-  }
-}
-
-@keyframes kpiSkyRipple {
-  0% {
-    transform: translateX(-130%);
-    opacity: 0.85;
-  }
-  100% {
-    transform: translateX(230%);
-    opacity: 0;
-  }
-}
-
-@keyframes kpiRoseBeacon {
-  0%, 100% {
-    box-shadow: 0 10px 22px -6px rgba(244, 63, 94, 0.42), 0 0 0 0 rgba(244, 63, 94, 0.6);
-  }
-  45% {
-    box-shadow: 0 16px 34px -4px rgba(225, 29, 72, 0.7), 0 0 0 9px rgba(244, 63, 94, 0);
-  }
-}
-
-@keyframes kpiRoseFlash {
-  0%, 100% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 0.32;
-  }
-}
-
+/* Subtle, professional KPI card accents for Admin & Student dashboards */
 .kpi-amber-pulse,
 .kpi-emerald-shimmer,
 .kpi-indigo-flow,
@@ -289,88 +103,18 @@
 .kpi-rose-beacon {
   position: relative;
   overflow: hidden;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
-.kpi-amber-pulse {
-  animation: kpiAmberPulse 2.4s ease-in-out infinite;
+.kpi-amber-pulse:hover,
+.kpi-emerald-shimmer:hover,
+.kpi-indigo-flow:hover,
+.kpi-sky-wave:hover,
+.kpi-rose-beacon:hover {
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.22);
 }
 
-.kpi-amber-pulse::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 36%;
-  background: linear-gradient(180deg, transparent, rgba(254, 243, 199, 0.42), transparent);
-  pointer-events: none;
-  animation: kpiAmberScan 2.8s ease-in-out infinite;
-}
-
-.kpi-emerald-shimmer::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 48%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.36), transparent);
-  pointer-events: none;
-  animation: kpiShimmerSweep 3.2s ease-in-out infinite;
-}
-
-.kpi-indigo-flow {
-  background-size: 240% 240%;
-  animation: kpiIndigoWave 4.5s ease-in-out infinite;
-}
-
-.kpi-indigo-flow::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 45%;
-  background: linear-gradient(180deg, transparent, rgba(232, 121, 249, 0.35), transparent);
-  pointer-events: none;
-  animation: kpiIndigoRise 3s ease-in-out infinite;
-}
-
-.kpi-sky-wave {
-  animation: kpiSkyWave 2.8s ease-in-out infinite;
-}
-
-.kpi-sky-wave::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 55%;
-  background: linear-gradient(90deg, transparent, rgba(186, 230, 253, 0.42), transparent);
-  pointer-events: none;
-  animation: kpiSkyRipple 2.8s linear infinite;
-}
-
-.kpi-rose-beacon {
-  animation: kpiRoseBeacon 2s ease-in-out infinite;
-}
-
-.kpi-rose-beacon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 80% 25%, rgba(255, 228, 230, 0.65), transparent 65%);
-  pointer-events: none;
-  animation: kpiRoseFlash 2s ease-in-out infinite;
-}
-
-/* Subtle page-level atmosphere mood sync */
-html[data-atmosphere='storm'] body {
-  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 42%, #f3e8ff 100%);
-}
-
-html[data-atmosphere='nature'] body {
-  background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 48%, #fefce8 100%);
-}
-
-/* Hide ALL Google Translate top banner bars & wrapper frames so the navbar stays flush at top: 0 */
+/* Hide ALL Google Translate top banner bars & wrapper frames so navbar stays flush at top: 0 */
 body > .skiptranslate,
 body > .VIpgJd-ZVi9od-ORHb-OEVmcd,
 iframe.skiptranslate,
@@ -399,23 +143,12 @@ iframe.skiptranslate,
   pointer-events: none !important;
 }
 
-html,
-body {
-  top: 0 !important;
-  margin-top: 0 !important;
-  padding-top: 0 !important;
-}
-
-body {
-  position: static !important;
-}
-
 font {
   background-color: transparent !important;
   box-shadow: none !important;
 }
 
-/* Anti-Lag / Performance Boost Mode: pause heavy animations & blurs for maximum FPS */
+/* Anti-Lag / Performance Boost Mode */
 html[data-perf='boost'] *,
 html[data-perf='boost'] *::before,
 html[data-perf='boost'] *::after {
@@ -423,65 +156,4 @@ html[data-perf='boost'] *::after {
   transition-duration: 0.01ms !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-}
-
-html[data-perf='boost'] header,
-html[data-perf='boost'] footer {
-  background-color: rgba(255, 255, 255, 0.98) !important;
-}
-
-html[data-perf='boost'] .kpi-amber-pulse::after,
-html[data-perf='boost'] .kpi-emerald-shimmer::after,
-html[data-perf='boost'] .kpi-indigo-flow::after,
-html[data-perf='boost'] .kpi-sky-wave::after,
-html[data-perf='boost'] .kpi-rose-beacon::after {
-  display: none !important;
-}
-
-/* Special Navbar Video Animation Effects */
-@keyframes navbarVideoFlow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes navbarLightSweep {
-  0% { transform: translateX(0) skewX(-24deg); opacity: 0; }
-  12% { opacity: 0.9; }
-  45% { transform: translateX(460%) skewX(-24deg); opacity: 0.9; }
-  55% { opacity: 0; }
-  100% { transform: translateX(460%) skewX(-24deg); opacity: 0; }
-}
-
-@keyframes navbarEnergyBar {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
-}
-
-.navbar-video-gradient {
-  background-size: 260% 260%;
-  animation: navbarVideoFlow 11s ease-in-out infinite;
-}
-
-.navbar-light-sweep {
-  animation: navbarLightSweep 6.5s ease-in-out infinite;
-}
-
-.navbar-energy-bar {
-  background: linear-gradient(90deg, #4f46e5, #06b6d4, #d946ef, #10b981, #f59e0b, #4f46e5);
-  background-size: 200% 100%;
-  animation: navbarEnergyBar 5s linear infinite;
-}
-
-.navbar-neon-tube {
-  background: linear-gradient(90deg, #00f5ff, #ff2ec4, #a855f7, #00ffa3, #3b82f6, #00f5ff);
-  background-size: 220% 100%;
-  animation: navbarEnergyBar 3.6s linear infinite;
-}
-
-.navbar-neon-bloom {
-  box-shadow:
-    0 0 8px rgba(0, 245, 255, 0.9),
-    0 0 18px rgba(255, 46, 196, 0.7),
-    0 0 28px rgba(168, 85, 247, 0.55);
 }

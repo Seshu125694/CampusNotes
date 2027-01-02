@@ -1297,3 +1297,26 @@ test('Student and Admin profile view & details APIs and /profile route work end-
   assert.ok(Array.isArray(details.payments));
   assert.ok(Array.isArray(details.uploads));
 });
+
+test('Security headers protect private routes from indexing and Razorpay webhook rejects unsigned calls', async () => {
+  const dashRes = await fetch(`${baseUrl}/dashboard`);
+  assert.equal(dashRes.status, 200);
+  assert.match(dashRes.headers.get('x-robots-tag') || '', /noindex/i);
+
+  const profRes = await fetch(`${baseUrl}/profile`);
+  assert.equal(profRes.status, 200);
+  assert.match(profRes.headers.get('x-robots-tag') || '', /noindex/i);
+
+  const healthRes = await fetch(`${baseUrl}/api/health`);
+  assert.match(healthRes.headers.get('x-robots-tag') || '', /noindex/i);
+
+  const webhookRes = await fetch(`${baseUrl}/api/auth/razorpay/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event: 'payment.captured' }),
+  });
+  assert.ok(
+    webhookRes.status === 400 || webhookRes.status === 503,
+    `Expected 400 or 503 for unsigned webhook, got ${webhookRes.status}`
+  );
+});

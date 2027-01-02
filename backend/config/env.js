@@ -46,6 +46,11 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
   storageProvider: (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
   awsRegion: process.env.AWS_REGION || 'us-east-1',
   awsBucketName: process.env.AWS_BUCKET_NAME || '',

@@ -205,16 +205,16 @@ export default function StudyToolsPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-7 shadow-lg shadow-indigo-900/15 animate-fade-up">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold text-emerald-200 mb-3">
+      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-7 shadow-sm animate-fade-up">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/30 text-xs font-semibold text-teal-200 mb-3">
           <WifiOff className="w-3.5 h-3.5" />
           Works 100% Offline Inside the App
         </div>
         <h1 className="font-editorial text-3xl sm:text-4xl font-bold">
           Study Tools &amp; Offline Reference Hub
         </h1>
-        <p className="text-indigo-100 mt-2 max-w-2xl text-sm sm:text-base">
-          Revise core engineering formula sheets, stay focused with the Pomodoro timer, compute your SGPA/CGPA, and access bundled starter PDFs anytime.
+        <p className="text-slate-300 mt-2 max-w-2xl text-sm sm:text-base">
+          Revise core engineering formula sheets, stay focused with the Pomodoro timer, compute SVEC SGPA/CGPA &amp; equivalent percentage, and access bundled starter PDFs anytime.
         </p>
       </div>
 

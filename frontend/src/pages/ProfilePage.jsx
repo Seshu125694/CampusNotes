@@ -176,13 +176,7 @@ export default function ProfilePage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Hero Profile Header */}
-      <div
-        className={`relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white shadow-xl ${
-          isAdmin
-            ? 'bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-600'
-            : 'bg-gradient-to-br from-emerald-600 via-teal-600 to-indigo-700'
-        }`}
-      >
+      <div className="relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white bg-slate-900 border border-slate-800 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4 sm:gap-5">
             <div

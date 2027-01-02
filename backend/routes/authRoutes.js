@@ -36,6 +36,7 @@ router.post('/razorpay/guest-order', authLimiter, authController.createGuestRazo
 router.post('/razorpay/guest-verify', authLimiter, authController.verifyGuestRazorpayPayment);
 router.post('/razorpay/order', requireAuth, authController.createRazorpayOrder);
 router.post('/razorpay/verify', requireAuth, authController.verifyRazorpayPayment);
+router.post('/razorpay/webhook', authController.handleRazorpayWebhook);
 router.get('/payments', requireAuth, authController.listPayments);
 
 module.exports = router;

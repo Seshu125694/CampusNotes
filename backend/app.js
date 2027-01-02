@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const multer = require('multer');
+const env = require('./config/env');
 const db = require('./config/db');
 const { seedIfEmpty } = require('./services/seedService');
 const { validateStorageConfiguration } = require('./services/storageService');
@@ -31,11 +32,50 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
-app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+const defaultAllowedOrigins = new Set([
+  'http://localhost:5173',
+  'http://localhost:5000',
+  'http://localhost:4173',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:5000',
+  'https://localhost',
+  'capacitor://localhost',
+  'https://seshu6159-rh1i.onrender.com',
+]);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      if (defaultAllowedOrigins.has(origin) || env.allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      if (env.nodeEnv !== 'production') {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Razorpay-Signature'],
+  })
+);
+app.use(
+  express.json({
+    limit: '2mb',
+    verify(req, _res, buf) {
+      if (req.originalUrl && req.originalUrl.includes('/razorpay/webhook')) {
+        req.rawBody = buf.toString('utf8');
+      }
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 
-app.use('/api', apiLimiter);
+app.use('/api', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+}, apiLimiter);
 
 let healthCache = { data: null, expiresAt: 0 };
 
@@ -104,6 +144,10 @@ const frontendIndex = path.join(frontendDist, 'index.html');
 app.use(express.static(frontendDist));
 app.get(/^(?!\/api).*/, (_req, res, next) => {
   if (fs.existsSync(frontendIndex)) {
+    const privateRoutes = ['/dashboard', '/profile', '/admin', '/upload'];
+    if (privateRoutes.includes(_req.path)) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
     const isFrontendRoute = [
       '/',
       '/community',

@@ -1799,6 +1799,109 @@ async function extendAdminSignupWindow({ minutes = 66, actorEmail = 'admin', act
   };
 }
 
+async function handleRazorpayWebhook(req, res) {
+  try {
+    const signature = String(req.headers['x-razorpay-signature'] || '').trim();
+    const rawBody = req.rawBody || JSON.stringify(req.body || {});
+    const secret = env.razorpayWebhookSecret || env.razorpayKeySecret;
+
+    if (!secret) {
+      return res.status(503).json({
+        error: 'Razorpay webhook secret is not configured on this server.',
+        code: 'WEBHOOK_NOT_CONFIGURED',
+      });
+    }
+    if (!signature) {
+      return res.status(400).json({ error: 'Missing X-Razorpay-Signature header' });
+    }
+
+    const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const givenBuf = Buffer.from(signature, 'utf8');
+    if (expectedBuf.length !== givenBuf.length || !crypto.timingSafeEqual(expectedBuf, givenBuf)) {
+      await logAudit({
+        actorEmail: 'razorpay-webhook',
+        actorRole: 'system',
+        action: 'RAZORPAY_WEBHOOK_INVALID_SIGNATURE',
+        details: 'Rejected webhook with invalid HMAC-SHA256 signature',
+        ipAddress: req.ip,
+      });
+      return res.status(400).json({ error: 'Invalid webhook signature' });
+    }
+
+    const eventType = String(req.body?.event || '');
+    const paymentEntity = req.body?.payload?.payment?.entity || {};
+    const orderEntity = req.body?.payload?.order?.entity || {};
+    const razorpayOrderId = paymentEntity.order_id || orderEntity.id || '';
+    const razorpayPaymentId = paymentEntity.id || '';
+
+    if (!razorpayOrderId) {
+      return res.json({ received: true, ignored: true, reason: 'No order_id in payload' });
+    }
+
+    const order = await db.queryOne('SELECT * FROM payment_orders WHERE razorpay_order_id = ?', [
+      String(razorpayOrderId),
+    ]);
+    if (!order) {
+      return res.json({ received: true, ignored: true, reason: 'Order not tracked locally' });
+    }
+
+    // Idempotency: ignore already-settled paid orders
+    if (order.status === 'paid') {
+      return res.json({ received: true, idempotent: true, status: 'paid' });
+    }
+
+    if (eventType === 'payment.captured' || eventType === 'order.paid') {
+      await db.execute(
+        `UPDATE payment_orders
+         SET status = 'paid',
+             razorpay_payment_id = COALESCE(NULLIF(?, ''), razorpay_payment_id),
+             razorpay_signature = 'webhook_verified',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [razorpayPaymentId, order.id]
+      );
+
+      if (Number(order.user_id) > 0 && order.user_role === 'student') {
+        const plan = PLAN_CATALOG.find((p) => p.code === order.plan_code) || PLAN_CATALOG[0];
+        await upsertUserSubscription(order.user_id, 'student', plan, order.billing_cycle, Number(order.amount_inr));
+        await db.execute(
+          `UPDATE notifications SET is_read = 1 WHERE student_id = ? AND title = ?`,
+          [order.user_id, 'Payment Required: Plan On Hold']
+        );
+      }
+
+      await logAudit({
+        actorEmail: order.guest_email || `user:${order.user_id}`,
+        actorRole: 'system',
+        action: 'RAZORPAY_WEBHOOK_PAID',
+        details: `${eventType} order=${razorpayOrderId} payment=${razorpayPaymentId || 'n/a'}`,
+        ipAddress: req.ip,
+      });
+      return res.json({ received: true, processed: true, status: 'paid' });
+    }
+
+    if (eventType === 'payment.failed') {
+      await db.execute(
+        `UPDATE payment_orders SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [order.id]
+      );
+      await logAudit({
+        actorEmail: order.guest_email || `user:${order.user_id}`,
+        actorRole: 'system',
+        action: 'RAZORPAY_WEBHOOK_FAILED',
+        details: `payment.failed order=${razorpayOrderId}`,
+        ipAddress: req.ip,
+      });
+      return res.json({ received: true, processed: true, status: 'failed' });
+    }
+
+    return res.json({ received: true, ignored: true, event: eventType });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Webhook processing failed' });
+  }
+}
+
 module.exports = {
   register,
   registerAdmin,
@@ -1829,6 +1932,7 @@ module.exports = {
   verifyRazorpayPayment,
   createGuestRazorpayOrder,
   verifyGuestRazorpayPayment,
+  handleRazorpayWebhook,
   enforceUnpaidSubscriptionHolds,
   listPayments,
 };
