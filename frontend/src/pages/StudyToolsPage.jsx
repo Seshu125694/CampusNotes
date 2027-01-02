@@ -57,16 +57,16 @@ export default function StudyToolsPage() {
     }
   });
 
-  // SGPA & CGPA calculator state (Sri Vasavi Engineering College — V18 / V20 / V21)
+  // SGPA & CGPA calculator state (Sri Vasavi Engineering College — V18 / V23 / V26)
   const [calcMode, setCalcMode] = useState('sgpa'); // 'sgpa' | 'cgpa'
   const [calcMeta, setCalcMeta] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(CALC_META_KEY));
-      if (saved && saved.program && saved.regulation) return saved;
+      if (saved && saved.program && ['V18', 'V23', 'V26'].includes(saved.regulation)) return saved;
     } catch {
       // Fallback below
     }
-    return { program: 'B.Tech', regulation: 'V20' };
+    return { program: 'B.Tech', regulation: 'V23' };
   });
 
   const [rows, setRows] = useState(() => {
@@ -428,7 +428,7 @@ export default function StudyToolsPage() {
                 SGPA, CGPA &amp; Equivalent Percentage Calculator
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Applicable for <strong>B.Tech, M.Tech &amp; MBA</strong> under <strong>V18, V20 &amp; V21</strong> regulations (2018-19 admitted batch onwards).
+                Applicable for <strong>B.Tech, M.Tech &amp; MBA</strong> under <strong>V18, V23 &amp; V26</strong> regulations (2018-19 admitted batch onwards).
                 Formula: <span className="font-code text-indigo-800">SGPA(Si) = Σ(Ci×Gi)/ΣCi</span> •{' '}
                 <span className="font-code text-indigo-800">CGPA = Σ(Ci×Si)/ΣCi</span> •{' '}
                 <span className="font-code text-emerald-700 font-semibold">Percentage = (CGPA − 0.75) × 10</span>
@@ -452,8 +452,8 @@ export default function StudyToolsPage() {
                 className="h-9 px-3 rounded-xl border border-indigo-200 bg-white text-xs font-bold text-indigo-900"
               >
                 <option value="V18">V18 (2018-19+)</option>
-                <option value="V20">V20 (2020-21+)</option>
-                <option value="V21">V21 (2021-22+)</option>
+                <option value="V23">V23 (2023-24+)</option>
+                <option value="V26">V26 (2026-27+)</option>
               </select>
             </div>
           </div>
@@ -758,7 +758,7 @@ export default function StudyToolsPage() {
                     Semesters Counted: <span className="font-bold">{semesters.length}</span>
                   </p>
                   <p className="text-[11px] text-emerald-100 pt-2">
-                    Sri Vasavi Engineering College (V18/V20/V21 — 2018-19 batch onwards).
+                    Sri Vasavi Engineering College (V18/V23/V26 — 2018-19 batch onwards).
                   </p>
                 </div>
               </div>
