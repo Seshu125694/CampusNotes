@@ -1279,7 +1279,7 @@ export default function AdminPage() {
       {studentDetailModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-indigo-100 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden animate-fade-up">
-            <div className="px-6 py-4 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 text-white flex items-center justify-between gap-3">
+            <div className="px-6 py-4 bg-slate-900 text-white border-b border-slate-800 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-100">Student Profile &amp; Details</p>
                 <h3 className="font-editorial text-xl font-bold truncate">

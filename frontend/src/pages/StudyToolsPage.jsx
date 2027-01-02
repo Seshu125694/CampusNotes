@@ -601,7 +601,7 @@ export default function StudyToolsPage() {
                 </div>
               </div>
 
-              <div className="bg-gradient-to-br from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-7 flex flex-col justify-between shadow-lg">
+              <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-7 flex flex-col justify-between shadow-sm">
                 <div className="space-y-4">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-indigo-200">

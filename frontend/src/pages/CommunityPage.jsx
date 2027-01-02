@@ -105,7 +105,7 @@ export default function CommunityPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-7 shadow-lg shadow-indigo-900/15 animate-fade-up">
+      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-7 shadow-sm animate-fade-up">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold text-amber-200 mb-3">
           <Trophy className="w-3.5 h-3.5 text-amber-300" />
           Campus Study Commons
@@ -248,7 +248,7 @@ export default function CommunityPage() {
                           </span>
                         )}
                         {reqItem.subjectCode && (
-                          <span className="font-code text-[11px] font-semibold px-2 py-0.5 rounded bg-fuchsia-50 text-fuchsia-700">
+                          <span className="font-code text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
                             {reqItem.subjectCode}
                           </span>
                         )}
@@ -360,7 +360,7 @@ export default function CommunityPage() {
                 {contributors.map((c, idx) => (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-gradient-to-r from-indigo-50/70 to-fuchsia-50/40 border border-indigo-100/70"
+                    className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span

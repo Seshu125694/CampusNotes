@@ -261,7 +261,7 @@ export default function NoteDetailPage() {
           <button
             type="button"
             onClick={() => setAiOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-bold hover:from-violet-700 hover:to-fuchsia-700 transition-all shadow-md shadow-violet-500/25 active:scale-95"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
           >
             <Sparkles className="w-4 h-4" />
             AI Study Studio

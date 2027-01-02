@@ -33,10 +33,10 @@ const PLAN_STYLES = {
   },
   pro: {
     card: 'bg-gradient-to-b from-white via-indigo-50/40 to-violet-50/50 border-indigo-400 ring-2 ring-indigo-500/20 shadow-xl shadow-indigo-500/15',
-    strip: 'from-indigo-600 via-violet-600 to-fuchsia-600',
-    iconBg: 'bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/30',
-    btn: 'bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700 text-white shadow-md shadow-indigo-500/25',
-    badge: 'bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white',
+    strip: 'from-indigo-700 to-indigo-500',
+    iconBg: 'bg-indigo-700 text-white',
+    btn: 'bg-indigo-700 hover:bg-indigo-800 text-white',
+    badge: 'bg-indigo-700 text-white',
   },
   campus: {
     card: 'bg-white/95 border-emerald-200',
@@ -216,7 +216,7 @@ export default function PlansPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Hero Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-8 sm:p-12 text-center shadow-xl shadow-indigo-900/15 animate-fade-up">
+      <div className="relative overflow-hidden bg-slate-900 border border-slate-800 text-white rounded-2xl p-8 sm:p-12 text-center shadow-sm animate-fade-up">
         <div className="pointer-events-none absolute -top-20 -left-16 w-64 h-64 rounded-full bg-cyan-400/20 blur-3xl animate-float-slow" />
         <div className="pointer-events-none absolute -bottom-20 -right-12 w-72 h-72 rounded-full bg-amber-400/20 blur-3xl animate-float-reverse" />
 
@@ -444,7 +444,7 @@ export default function PlansPage() {
 
       {/* Comparison Table */}
       <div className="bg-white/95 border border-indigo-100 rounded-3xl overflow-hidden shadow-sm">
-        <div className="px-6 py-4 border-b border-indigo-50 bg-gradient-to-r from-indigo-50 to-fuchsia-50 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-editorial text-2xl font-bold text-indigo-950">Compare Plan Modes</h3>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -513,7 +513,7 @@ export default function PlansPage() {
         {!user && (
           <Link
             to="/auth?mode=register"
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white text-xs font-bold shrink-0"
+            className="px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition-colors"
           >
             Join Now Free →
           </Link>

@@ -279,7 +279,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="bg-gradient-to-r from-indigo-900 via-violet-800 to-fuchsia-700 text-white rounded-3xl p-6 sm:p-7 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-lg shadow-indigo-900/15 animate-fade-up">
+      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-6 sm:p-7 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm animate-fade-up">
         <div className="flex items-center gap-4">
           <div
             className="w-16 h-16 rounded-2xl text-white text-2xl font-bold flex items-center justify-center shrink-0 ring-4 ring-white/25 shadow-md"
@@ -328,7 +328,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => setTab('uploads')}
-            className={`text-left px-4 py-3 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 border border-white/25 kpi-indigo-flow hover:-translate-y-0.5 transition-all cursor-pointer ${
+            className={`text-left px-4 py-3 rounded-xl bg-indigo-600/90 hover:bg-indigo-600 border border-indigo-400/30 transition-colors cursor-pointer ${
               tab === 'uploads' ? 'ring-2 ring-white/80' : ''
             }`}
           >

@@ -329,7 +329,7 @@ export default function UploadPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-sm font-bold hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700 shadow-md shadow-indigo-500/25 transition-all active:scale-95 disabled:opacity-60"
+            className="px-6 py-2.5 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors disabled:opacity-60"
           >
             {submitting ? 'Uploading…' : 'Submit for Approval'}
           </button>
