@@ -1219,4 +1219,27 @@ test('Publication Book Censor blocks copyrighted textbooks and allows original n
   assert.equal(uploadRes.status, 403);
   const uploadJson = await uploadRes.json();
   assert.equal(uploadJson.code, 'COPYRIGHT_CENSOR_BLOCKED');
+
+  // Evaluate against the full labeled training corpus (15 copyrighted + 10 clean samples)
+  const corpus = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'database', 'censor-training-corpus.json'), 'utf8')
+  );
+  for (const sample of corpus.copyrightedSamples) {
+    const r = await fetch(`${baseUrl}/api/notes/censor-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sample),
+    });
+    const j = await r.json();
+    assert.equal(j.censor.severity, 'blocked', `Expected blocked for "${sample.title}", got ${j.censor.severity} (score ${j.censor.riskScore})`);
+  }
+  for (const sample of corpus.cleanStudentSamples) {
+    const r = await fetch(`${baseUrl}/api/notes/censor-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sample),
+    });
+    const j = await r.json();
+    assert.equal(j.censor.flagged, false, `Expected clean for "${sample.title}", got ${j.censor.matchedTerms.join(', ')}`);
+  }
 });

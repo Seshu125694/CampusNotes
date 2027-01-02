@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "description": "Labeled training & evaluation corpus for CampusNotes Publication Book Censor",
+  "copyrightedSamples": [
+    { "title": "Pearson Full Textbook Operating Systems", "description": "ISBN 978-0134685991 complete edition" },
+    { "title": "McGraw-Hill Database System Concepts 7th Edition", "description": "All rights reserved scanned textbook PDF" },
+    { "title": "CLRS Introduction to Algorithms MIT Press", "description": "Full book download from LibGen" },
+    { "title": "O'Reilly Designing Data-Intensive Applications", "description": "Complete eBook PDF free download" },
+    { "title": "S. Chand Engineering Mathematics Vol 1", "description": "Unauthorized copy scanned book pages" },
+    { "title": "Arihant JEE Mains Physics Complete Book", "description": "Downloaded from Z-Library mirror" },
+    { "title": "Wiley Computer Networking Top-Down Approach", "description": "Instructor solutions manual and test bank" },
+    { "title": "Springer Machine Learning Textbook", "description": "PDFDrive commercial ebook ISBN 978-3030123456" },
+    { "title": "BPB Publications Python Programming", "description": "Copyrighted edition downloaded from OceanOfPDF" },
+    { "title": "Technical Publications DBMS Complete Textbook", "description": "Pirated copy retail edition" },
+    { "title": "PHI Learning Computer Networks", "description": "Anna's Archive full textbook PDF" },
+    { "title": "Made Easy GATE CSE Test Bank & Solutions Manual", "description": "Scanned edition all rights reserved" },
+    { "title": "Cengage Calculus Early Transcendentals", "description": "International student edition ISBN 978-1285741550" },
+    { "title": "Elsevier Neural Networks Complete Book", "description": "Full edition from dokumen.pub" },
+    { "title": "Oxford University Press Signals and Systems", "description": "Pirated textbook copy" }
+  ],
+  "cleanStudentSamples": [
+    { "title": "CS301 Unit 3 AVL Trees Handwritten Notes", "description": "Classroom summary with rotation diagrams and examples." },
+    { "title": "DBMS Normalization 1NF to BCNF Cheat Sheet", "description": "Short revision sheet prepared before midterm exam." },
+    { "title": "OS Lab Manual Experiment 4 CPU Scheduling", "description": "C code listings and sample output from lab session." },
+    { "title": "Signals and Systems Fourier Transform Solved Problems", "description": "10 practice problems solved by study group." },
+    { "title": "Engineering Thermodynamics Formula Sheet Unit 2", "description": "Concise formulas and sign conventions for finals." },
+    { "title": "Machine Learning Gradient Descent Lecture Notes", "description": "Notes taken during Week 5 lecture." },
+    { "title": "Previous Year Question Paper 2024 Solved", "description": "Student-written answers for semester 4 exam." },
+    { "title": "Cloud Computing AWS EC2 & S3 Architecture Lab", "description": "Step-by-step practical guide for students." },
+    { "title": "Corporate Finance Ratio Analysis Assignment", "description": "Solved tutorial sheet with balance sheet examples." },
+    { "title": "Deep Learning Backpropagation Visual Guide", "description": "Self-made slides explaining chain rule gradients." }
+  ]
+}
