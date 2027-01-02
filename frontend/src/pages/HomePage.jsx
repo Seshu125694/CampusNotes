@@ -117,9 +117,9 @@ export default function HomePage() {
                 <a
                   href="/downloads/CampusNotes-v4.0-hilo-release.apk"
                   download="CampusNotes-v4.0-hilo.apk"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-950/70 border border-cyan-400/60 text-cyan-200 text-sm font-bold hover:bg-slate-900 shadow-[0_0_16px_rgba(0,245,255,0.28)] transition-all shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/15 border border-white/30 backdrop-blur-md text-white text-sm font-bold hover:bg-white/25 transition-all active:scale-95 shrink-0"
                 >
-                  <Smartphone className="w-4 h-4 text-cyan-300" />
+                  <Smartphone className="w-4 h-4 text-amber-300" />
                   Get APK
                 </a>
               </div>
@@ -142,9 +142,9 @@ export default function HomePage() {
                 <a
                   href="/downloads/CampusNotes-v4.0-hilo-release.apk"
                   download="CampusNotes-v4.0-hilo.apk"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-950/70 border border-cyan-400/60 text-cyan-200 text-sm font-bold hover:bg-slate-900 shadow-[0_0_16px_rgba(0,245,255,0.28)] transition-all shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/15 border border-white/30 backdrop-blur-md text-white text-sm font-bold hover:bg-white/25 transition-all active:scale-95 shrink-0"
                 >
-                  <Smartphone className="w-4 h-4 text-cyan-300" />
+                  <Smartphone className="w-4 h-4 text-amber-300" />
                   Get APK
                 </a>
               </div>
