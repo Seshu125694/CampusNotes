@@ -234,8 +234,8 @@ export default function StudyToolsPage() {
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                 tab === item.id
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
-                  : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -373,7 +373,7 @@ export default function StudyToolsPage() {
               <button
                 type="button"
                 onClick={() => setRunning((r) => !r)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-bold shadow-md shadow-indigo-500/25 active:scale-95 transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
               >
                 {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                 {running ? 'Pause' : 'Start Focus'}
@@ -394,7 +394,7 @@ export default function StudyToolsPage() {
 
           <div className="bg-white border border-indigo-100 rounded-3xl p-6 space-y-4 h-fit shadow-sm">
             <h2 className="font-editorial text-2xl font-bold text-indigo-950">Your Study Log</h2>
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
+            <div className="p-4 rounded-xl bg-slate-900 text-white">
               <p className="text-xs uppercase font-bold text-indigo-100">Completed Sprints</p>
               <p className="text-3xl font-extrabold mt-1">{stats.sessions}</p>
             </div>
@@ -785,7 +785,7 @@ export default function StudyToolsPage() {
               <a
                 href={`/offline-library/${pdf.file}`}
                 download
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition-colors"
               >
                 <Download className="w-3.5 h-3.5" /> Save
               </a>

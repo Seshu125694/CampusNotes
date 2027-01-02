@@ -476,8 +476,8 @@ export default function AdminPage() {
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
                 tab === item.id
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
-                  : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               <Icon className="w-4 h-4" />

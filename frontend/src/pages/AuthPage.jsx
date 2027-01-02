@@ -408,7 +408,7 @@ export default function AuthPage() {
               className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md ${
                 isRegister
                   ? 'bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/30'
-                  : 'bg-gradient-to-br from-indigo-600 to-violet-600 shadow-indigo-500/30'
+                  : 'bg-slate-900 shadow-sm'
               }`}
             >
               {isRegister ? <UserPlus className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
@@ -697,7 +697,7 @@ export default function AuthPage() {
                   ? role === 'admin'
                     ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-amber-500/25'
                     : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/25'
-                  : 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 shadow-indigo-500/25'
+                  : 'bg-slate-900 hover:bg-indigo-700'
               }`}
             >
               {submitting

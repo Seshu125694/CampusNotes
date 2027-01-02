@@ -390,8 +390,8 @@ export default function DashboardPage() {
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                 tab === item.id
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
-                  : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -496,7 +496,7 @@ export default function DashboardPage() {
             </select>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
             >
               <Plus className="w-3.5 h-3.5" /> Create Folder
             </button>
@@ -1002,7 +1002,7 @@ export default function DashboardPage() {
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold hover:from-indigo-700 hover:to-violet-700"
+                className="px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
               >
                 {securityPass?.enabled ? 'Update Security Pass' : 'Enable Security Pass'}
               </button>

@@ -174,7 +174,7 @@ export default function CommunityPage() {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold hover:from-indigo-700 hover:to-violet-700 shadow-sm active:scale-95 transition-all"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Post Request
@@ -188,7 +188,7 @@ export default function CommunityPage() {
               </p>
               <Link
                 to="/auth"
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shrink-0"
+                className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition-colors"
               >
                 Sign In
               </Link>
@@ -206,10 +206,10 @@ export default function CommunityPage() {
                 key={item.id}
                 type="button"
                 onClick={() => setStatusFilter(item.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+                className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition-colors ${
                   statusFilter === item.id
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white border border-indigo-100 text-slate-700 hover:bg-indigo-50'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 {item.label}

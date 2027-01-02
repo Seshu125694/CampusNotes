@@ -419,7 +419,7 @@ export default function ProfilePage() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-sm hover:opacity-95 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors disabled:opacity-60"
                   >
                     <Save className="w-3.5 h-3.5" /> {saving ? 'Saving…' : 'Save Changes'}
                   </button>

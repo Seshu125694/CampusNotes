@@ -252,7 +252,7 @@ export default function NoteDetailPage() {
 
           <a
             href={api.downloadUrl(note.id)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-bold hover:from-indigo-700 hover:to-blue-700 transition-all shadow-md shadow-indigo-500/25 active:scale-95"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
           >
             <Download className="w-4 h-4" />
             Download {note.fileType}
