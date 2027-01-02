@@ -17,6 +17,7 @@ import {
   Wrench,
   RefreshCw,
   Database,
+  Eye,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -51,6 +52,7 @@ export default function AdminPage() {
   const [busyKey, setBusyKey] = useState('');
   const [actionModal, setActionModal] = useState(null); // { type: 'reject'|'delete'|'reward'|'penalty'|'warning', targetId, title, points, reason }
   const [modalBusy, setModalBusy] = useState(false);
+  const [studentDetailModal, setStudentDetailModal] = useState(null); // { loading, data, error }
 
   const [newDept, setNewDept] = useState({ code: '', name: '', description: '' });
   const [newSubject, setNewSubject] = useState({
@@ -149,6 +151,16 @@ export default function AdminPage() {
       showToast(err.message || 'Failed to update student account', 'error');
     } finally {
       setBusyKey('');
+    }
+  };
+
+  const handleViewStudentDetails = async (id) => {
+    setStudentDetailModal({ loading: true, data: null, error: '' });
+    try {
+      const data = await api.get(`/admin/students/${id}/details`);
+      setStudentDetailModal({ loading: false, data, error: '' });
+    } catch (err) {
+      setStudentDetailModal({ loading: false, data: null, error: err.message || 'Failed to load student details' });
     }
   };
 
@@ -685,7 +697,14 @@ export default function AdminPage() {
                       {st.is_active ? 'Active' : 'Suspended'}
                     </span>
                   </td>
-                  <td className="px-5 py-3.5 text-right">
+                  <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleViewStudentDetails(st.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> View Details
+                    </button>
                     <button
                       type="button"
                       disabled={busyKey === `toggle-${st.id}`}
@@ -1243,6 +1262,204 @@ export default function AdminPage() {
           </div>
         </div>
       ) : null}
+
+      {/* Student Profile Details Modal */}
+      {studentDetailModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-indigo-100 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden animate-fade-up">
+            <div className="px-6 py-4 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-100">Student Profile &amp; Details</p>
+                <h3 className="font-editorial text-xl font-bold truncate">
+                  {studentDetailModal.data?.student?.fullName || 'Loading student…'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStudentDetailModal(null)}
+                className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white shrink-0"
+                aria-label="Close details modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-5 text-sm">
+              {studentDetailModal.loading ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2 text-indigo-700">
+                  <RefreshCw className="w-6 h-6 animate-spin" />
+                  <p className="text-xs font-semibold">Loading complete student profile…</p>
+                </div>
+              ) : studentDetailModal.error ? (
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                  {studentDetailModal.error}
+                </div>
+              ) : studentDetailModal.data ? (() => {
+                const { student, stats: stStats, standing, subscription, securityPass, payments, uploads } = studentDetailModal.data;
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                      <div
+                        className="w-14 h-14 rounded-2xl flex items-center justify-center text-white text-lg font-extrabold shrink-0 shadow-sm"
+                        style={{ backgroundColor: student.avatarColor || '#2563EB' }}
+                      >
+                        {(student.fullName || 'S')
+                          .split(' ')
+                          .map((p) => p[0])
+                          .slice(0, 2)
+                          .join('')
+                          .toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-[200px]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900">{student.fullName}</span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              student.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {student.isActive ? 'Active' : 'Suspended'}
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 uppercase">
+                            {subscription?.planCode || 'free'} ({subscription?.status || 'active'})
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 mt-0.5">{student.email}</p>
+                        <p className="text-[11px] font-code text-slate-500 mt-0.5">
+                          ID #{student.id} • Roll: {student.rollNumber || '—'} • {student.departmentCode || 'Unassigned'} • {student.semesterLabel || '—'}
+                        </p>
+                      </div>
+                      <div className="text-right text-[11px] text-slate-500">
+                        <p className="font-semibold">Joined</p>
+                        <p>{student.createdAt ? new Date(student.createdAt).toLocaleDateString() : '—'}</p>
+                      </div>
+                    </div>
+
+                    {student.bio && (
+                      <div className="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-100 text-xs text-slate-700">
+                        <span className="font-bold text-indigo-900">Bio: </span>{student.bio}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 text-center">
+                      <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-100">
+                        <p className="text-lg font-extrabold text-indigo-700">{stStats?.uploadsCount ?? 0}</p>
+                        <p className="text-[10px] font-bold text-slate-600 uppercase">Uploads</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+                        <p className="text-lg font-extrabold text-emerald-700">{stStats?.approvedUploadsCount ?? 0}</p>
+                        <p className="text-[10px] font-bold text-slate-600 uppercase">Approved</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-100">
+                        <p className="text-lg font-extrabold text-sky-700">{stStats?.totalDownloadsReceived ?? 0}</p>
+                        <p className="text-[10px] font-bold text-slate-600 uppercase">Impact</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-100">
+                        <p className="text-lg font-extrabold text-amber-700">{stStats?.bookmarksCount ?? 0}</p>
+                        <p className="text-[10px] font-bold text-slate-600 uppercase">Bookmarks</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-violet-50 border border-violet-100">
+                        <p className="text-lg font-extrabold text-violet-700">{stStats?.downloadsCount ?? 0}</p>
+                        <p className="text-[10px] font-bold text-slate-600 uppercase">Downloads</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-100">
+                        <p className="text-lg font-extrabold text-rose-700">{stStats?.reviewsCount ?? 0}</p>
+                        <p className="text-[10px] font-bold text-slate-600 uppercase">Reviews</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="p-4 rounded-2xl border border-slate-100 bg-white space-y-1.5">
+                        <p className="font-bold text-slate-900 uppercase tracking-wider text-[11px]">Standing &amp; Moderation</p>
+                        <p>Tier: <strong className="text-indigo-700">{standing?.tier || 'Starter'}</strong> • Net: <strong>{standing?.netScore ?? 0}</strong></p>
+                        <p>
+                          Rewards: <strong className="text-emerald-700">+{standing?.rewardPoints ?? 0}</strong> •
+                          Penalties: <strong className="text-rose-700"> −{standing?.penaltyPoints ?? 0}</strong> •
+                          Warnings: <strong className="text-amber-700"> {standing?.warningsCount ?? 0}/7</strong>
+                        </p>
+                        {standing?.isBlocked && (
+                          <p className="text-rose-700 font-bold">Blocked for 24h ({standing.remainingText} left)</p>
+                        )}
+                      </div>
+                      <div className="p-4 rounded-2xl border border-slate-100 bg-white space-y-1.5">
+                        <p className="font-bold text-slate-900 uppercase tracking-wider text-[11px]">Plan &amp; Security Pass</p>
+                        <p>
+                          Plan: <strong className="uppercase text-indigo-700">{subscription?.planCode || 'free'}</strong>{' '}
+                          ({subscription?.priceInr > 0 ? `₹${subscription.priceInr}/${subscription.billingCycle}` : 'Free'})
+                        </p>
+                        <p>Status: <strong className="capitalize">{subscription?.status || 'active'}</strong></p>
+                        <p>
+                          Security Pass: <strong>{securityPass?.enabled ? 'Enabled' : 'Not Set'}</strong>
+                          {securityPass?.biometricEnabled ? ' (Biometric Active)' : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        Payment Orders ({payments?.length || 0})
+                      </p>
+                      {!payments || payments.length === 0 ? (
+                        <p className="text-xs text-slate-500 p-3 rounded-xl bg-slate-50">No payment orders recorded.</p>
+                      ) : (
+                        <div className="border border-slate-100 rounded-xl overflow-hidden">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                              <tr>
+                                <th className="px-3 py-2">Order ID</th>
+                                <th className="px-3 py-2">Plan</th>
+                                <th className="px-3 py-2">Amount</th>
+                                <th className="px-3 py-2">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {payments.map((p) => (
+                                <tr key={p.id}>
+                                  <td className="px-3 py-2 font-code text-[11px]">{p.orderId}</td>
+                                  <td className="px-3 py-2 uppercase font-semibold">{p.planCode} ({p.billingCycle})</td>
+                                  <td className="px-3 py-2 font-bold">₹{p.amountInr}</td>
+                                  <td className="px-3 py-2 capitalize">{p.status}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        Uploaded Notes ({uploads?.length || 0})
+                      </p>
+                      {!uploads || uploads.length === 0 ? (
+                        <p className="text-xs text-slate-500 p-3 rounded-xl bg-slate-50">No notes uploaded yet.</p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {uploads.map((u) => (
+                            <Link
+                              key={u.id}
+                              to={`/notes/${u.id}`}
+                              onClick={() => setStudentDetailModal(null)}
+                              className="p-3 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-indigo-50/60 transition-colors"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-code text-[10px] font-bold text-indigo-700">{u.subjectCode || u.fileType}</span>
+                                <span className="text-[10px] font-bold capitalize text-slate-600">{u.status}</span>
+                              </div>
+                              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{u.title}</p>
+                              <p className="text-[10px] text-slate-500">{u.fileType} • {u.downloadCount} downloads</p>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                );
+              })() : null}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* In-App Admin Action Modal (replaces window.prompt so every button works in all browsers & WebViews) */}
       {actionModal && (

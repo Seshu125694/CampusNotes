@@ -438,15 +438,60 @@ async function getProfile(req, res) {
     if (req.user.role !== 'student') {
       const admin = await db.queryOne('SELECT id, full_name, email, role, created_at FROM admins WHERE id = ?', [req.user.id]);
       if (!admin) return res.status(404).json({ error: 'Admin account not found' });
+
+      const [adminStats, spRow, recentActivity] = await Promise.all([
+        db.queryOne(
+          `SELECT
+            (SELECT COUNT(*) FROM students) AS total_students,
+            (SELECT COUNT(*) FROM students WHERE is_active = 1) AS active_students,
+            (SELECT COUNT(*) FROM notes) AS total_notes,
+            (SELECT COUNT(*) FROM notes WHERE status = 'approved') AS approved_notes,
+            (SELECT COUNT(*) FROM notes WHERE status = 'pending') AS pending_notes,
+            (SELECT COUNT(*) FROM reports WHERE status = 'open') AS open_reports,
+            (SELECT COUNT(*) FROM audit_logs) AS audit_events`
+        ),
+        db.queryOne(
+          'SELECT biometric_enabled, platform_label, updated_at FROM security_passes WHERE user_id = ? AND user_role = ?',
+          [admin.id, admin.role || 'admin']
+        ),
+        db.query(
+          'SELECT id, action, target_type, details, created_at FROM audit_logs WHERE LOWER(actor_email) = LOWER(?) ORDER BY id DESC LIMIT 10',
+          [admin.email]
+        ),
+      ]);
+
       return res.json({
         user: {
           id: admin.id,
           fullName: admin.full_name,
           email: admin.email,
-          role: admin.role,
+          role: admin.role || 'admin',
           isAdmin: true,
+          avatarColor: '#4F46E5',
           createdAt: admin.created_at,
         },
+        stats: {
+          totalStudents: Number(adminStats?.total_students ?? 0),
+          activeStudents: Number(adminStats?.active_students ?? 0),
+          totalNotes: Number(adminStats?.total_notes ?? 0),
+          approvedNotes: Number(adminStats?.approved_notes ?? 0),
+          pendingNotes: Number(adminStats?.pending_notes ?? 0),
+          openReports: Number(adminStats?.open_reports ?? 0),
+          auditEvents: Number(adminStats?.audit_events ?? 0),
+        },
+        securityPass: {
+          enabled: Boolean(spRow),
+          biometricEnabled: Boolean(spRow?.biometric_enabled),
+          platformLabel: spRow?.platform_label || '',
+          updatedAt: spRow?.updated_at || null,
+        },
+        recentActivity: (recentActivity || []).map((a) => ({
+          id: a.id,
+          action: a.action,
+          targetType: a.target_type || '',
+          details: a.details || '',
+          createdAt: a.created_at,
+        })),
       });
     }
 
@@ -463,23 +508,73 @@ async function getProfile(req, res) {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    const stats = await db.queryOne(
-      `SELECT
-        (SELECT COUNT(*) FROM notes WHERE student_id = ?) AS uploadsCount,
-        (SELECT COALESCE(SUM(download_count), 0) FROM notes WHERE student_id = ?) AS totalDownloadsReceived,
-        (SELECT COUNT(*) FROM bookmarks WHERE student_id = ?) AS bookmarksCount,
-        (SELECT COUNT(*) FROM downloads WHERE student_id = ?) AS downloadsHistoryCount`,
-      [student.id, student.id, student.id, student.id]
-    );
+    const [stats, standing, subRow, spRow, recentUploads] = await Promise.all([
+      db.queryOne(
+        `SELECT
+          (SELECT COUNT(*) FROM notes WHERE student_id = ?) AS uploads_count,
+          (SELECT COUNT(*) FROM notes WHERE student_id = ? AND status = 'approved') AS approved_uploads_count,
+          (SELECT COALESCE(SUM(download_count), 0) FROM notes WHERE student_id = ?) AS total_downloads_received,
+          (SELECT COUNT(*) FROM bookmarks WHERE student_id = ?) AS bookmarks_count,
+          (SELECT COUNT(*) FROM downloads WHERE student_id = ?) AS downloads_history_count,
+          (SELECT COUNT(*) FROM reviews WHERE student_id = ?) AS reviews_count`,
+        [student.id, student.id, student.id, student.id, student.id, student.id]
+      ),
+      getStudentStanding(student.id).catch(() => null),
+      db.queryOne(
+        'SELECT plan_code, billing_cycle, status, price_inr, updated_at FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+        [student.id, 'student']
+      ).catch(() => null),
+      db.queryOne(
+        'SELECT biometric_enabled, platform_label, updated_at FROM security_passes WHERE user_id = ? AND user_role = ?',
+        [student.id, 'student']
+      ).catch(() => null),
+      db.query(
+        `SELECT n.id, n.title, n.file_type, n.status, n.download_count, n.created_at, sub.code AS subject_code
+         FROM notes n
+         LEFT JOIN subjects sub ON sub.id = n.subject_id
+         WHERE n.student_id = ?
+         ORDER BY n.created_at DESC
+         LIMIT 6`,
+        [student.id]
+      ).catch(() => []),
+    ]);
+
+    const matchedPlan = PLAN_CATALOG.find((p) => p.code === (subRow?.plan_code || 'free')) || PLAN_CATALOG[0];
 
     return res.json({
       user: sanitizeStudent(student),
       stats: {
-        uploadsCount: Number(stats?.uploadsCount || 0),
-        totalDownloadsReceived: Number(stats?.totalDownloadsReceived || 0),
-        bookmarksCount: Number(stats?.bookmarksCount || 0),
-        downloadsHistoryCount: Number(stats?.downloadsHistoryCount || 0),
+        uploadsCount: Number(stats?.uploads_count ?? stats?.uploadsCount ?? 0),
+        approvedUploadsCount: Number(stats?.approved_uploads_count ?? 0),
+        totalDownloadsReceived: Number(stats?.total_downloads_received ?? stats?.totalDownloadsReceived ?? 0),
+        bookmarksCount: Number(stats?.bookmarks_count ?? stats?.bookmarksCount ?? 0),
+        downloadsHistoryCount: Number(stats?.downloads_history_count ?? stats?.downloadsHistoryCount ?? 0),
+        reviewsCount: Number(stats?.reviews_count ?? 0),
       },
+      standing,
+      subscription: {
+        planCode: matchedPlan.code,
+        planName: matchedPlan.name,
+        billingCycle: subRow?.billing_cycle || 'monthly',
+        status: subRow?.status || 'active',
+        priceInr: Number(subRow?.price_inr ?? 0),
+        updatedAt: subRow?.updated_at || null,
+      },
+      securityPass: {
+        enabled: Boolean(spRow),
+        biometricEnabled: Boolean(spRow?.biometric_enabled),
+        platformLabel: spRow?.platform_label || '',
+        updatedAt: spRow?.updated_at || null,
+      },
+      recentUploads: (recentUploads || []).map((n) => ({
+        id: n.id,
+        title: n.title,
+        fileType: n.file_type,
+        status: n.status,
+        downloadCount: Number(n.download_count ?? 0),
+        subjectCode: n.subject_code || '',
+        createdAt: n.created_at,
+      })),
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to load profile' });
@@ -489,7 +584,13 @@ async function getProfile(req, res) {
 async function updateProfile(req, res) {
   try {
     if (req.user.role !== 'student') {
-      return res.status(403).json({ error: 'Only students can update student profiles' });
+      const { fullName } = req.body || {};
+      const cleanName = sanitizeText(fullName, 120);
+      if (!cleanName) {
+        return res.status(400).json({ error: 'Full name is required' });
+      }
+      await db.execute('UPDATE admins SET full_name = ? WHERE id = ?', [cleanName, req.user.id]);
+      return getProfile(req, res);
     }
     const { fullName, rollNumber, departmentId, semesterId, bio } = req.body || {};
 

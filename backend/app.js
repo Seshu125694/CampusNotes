@@ -112,6 +112,7 @@ app.get(/^(?!\/api).*/, (_req, res, next) => {
       '/auth',
       '/upload',
       '/dashboard',
+      '/profile',
       '/admin',
     ].includes(_req.path) || /^\/notes\/[^/]+\/?$/.test(_req.path);
     return res.status(isFrontendRoute ? 200 : 404).sendFile(frontendIndex);

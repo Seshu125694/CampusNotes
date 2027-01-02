@@ -602,9 +602,141 @@ async function runDatabaseCleanup(req, res) {
   }
 }
 
+async function getStudentDetails(req, res) {
+  try {
+    const studentId = Number(req.params.id);
+    if (!studentId || Number.isNaN(studentId)) {
+      return res.status(400).json({ error: 'Valid student ID is required' });
+    }
+
+    const student = await db.queryOne(
+      `SELECT s.id, s.full_name, s.email, s.roll_number, s.department_id, s.semester_id,
+              s.bio, s.avatar_color, s.is_active, s.created_at,
+              d.code AS department_code, d.name AS department_name,
+              sem.label AS semester_label
+       FROM students s
+       LEFT JOIN departments d ON d.id = s.department_id
+       LEFT JOIN semesters sem ON sem.id = s.semester_id
+       WHERE s.id = ?`,
+      [studentId]
+    );
+
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const [standing, subRow, payments, uploads, counts, spRow] = await Promise.all([
+      getStudentStanding(studentId).catch(() => null),
+      db.queryOne(
+        'SELECT plan_code, billing_cycle, status, price_inr, updated_at FROM user_subscriptions WHERE user_id = ? AND user_role = ?',
+        [studentId, 'student']
+      ).catch(() => null),
+      db.query(
+        `SELECT id, razorpay_order_id, razorpay_payment_id, plan_code, billing_cycle, amount_inr, status, payment_method, created_at
+         FROM payment_orders
+         WHERE user_id = ? AND user_role = 'student'
+         ORDER BY id DESC
+         LIMIT 15`,
+        [studentId]
+      ).catch(() => []),
+      db.query(
+        `SELECT n.id, n.title, n.file_type, n.status, n.download_count, n.unit_number, n.created_at,
+                sub.code AS subject_code, sub.name AS subject_name, cat.name AS category_name
+         FROM notes n
+         LEFT JOIN subjects sub ON sub.id = n.subject_id
+         LEFT JOIN categories cat ON cat.id = n.category_id
+         WHERE n.student_id = ?
+         ORDER BY n.created_at DESC
+         LIMIT 20`,
+        [studentId]
+      ).catch(() => []),
+      db.queryOne(
+        `SELECT
+          (SELECT COUNT(*) FROM notes WHERE student_id = ?) AS uploads_count,
+          (SELECT COUNT(*) FROM notes WHERE student_id = ? AND status = 'approved') AS approved_uploads_count,
+          (SELECT COALESCE(SUM(download_count), 0) FROM notes WHERE student_id = ?) AS total_downloads_received,
+          (SELECT COUNT(*) FROM bookmarks WHERE student_id = ?) AS bookmarks_count,
+          (SELECT COUNT(*) FROM downloads WHERE student_id = ?) AS downloads_count,
+          (SELECT COUNT(*) FROM reviews WHERE student_id = ?) AS reviews_count`,
+        [studentId, studentId, studentId, studentId, studentId, studentId]
+      ).catch(() => ({})),
+      db.queryOne(
+        'SELECT biometric_enabled, platform_label, updated_at FROM security_passes WHERE user_id = ? AND user_role = ?',
+        [studentId, 'student']
+      ).catch(() => null),
+    ]);
+
+    return res.json({
+      student: {
+        id: student.id,
+        fullName: student.full_name,
+        email: student.email,
+        rollNumber: student.roll_number || '',
+        departmentId: student.department_id,
+        departmentCode: student.department_code || '',
+        departmentName: student.department_name || '',
+        semesterId: student.semester_id,
+        semesterLabel: student.semester_label || '',
+        bio: student.bio || '',
+        avatarColor: student.avatar_color || '#2563EB',
+        isActive: Boolean(student.is_active),
+        createdAt: student.created_at,
+      },
+      stats: {
+        uploadsCount: Number(counts?.uploads_count ?? 0),
+        approvedUploadsCount: Number(counts?.approved_uploads_count ?? 0),
+        totalDownloadsReceived: Number(counts?.total_downloads_received ?? 0),
+        bookmarksCount: Number(counts?.bookmarks_count ?? 0),
+        downloadsCount: Number(counts?.downloads_count ?? 0),
+        reviewsCount: Number(counts?.reviews_count ?? 0),
+      },
+      standing,
+      subscription: {
+        planCode: subRow?.plan_code || 'free',
+        billingCycle: subRow?.billing_cycle || 'monthly',
+        status: subRow?.status || 'active',
+        priceInr: Number(subRow?.price_inr ?? 0),
+        updatedAt: subRow?.updated_at || null,
+      },
+      securityPass: {
+        enabled: Boolean(spRow),
+        biometricEnabled: Boolean(spRow?.biometric_enabled),
+        platformLabel: spRow?.platform_label || '',
+        updatedAt: spRow?.updated_at || null,
+      },
+      payments: (payments || []).map((p) => ({
+        id: p.id,
+        orderId: p.razorpay_order_id,
+        paymentId: p.razorpay_payment_id || '',
+        planCode: p.plan_code,
+        billingCycle: p.billing_cycle,
+        amountInr: Number(p.amount_inr ?? 0),
+        status: p.status,
+        paymentMethod: p.payment_method || '',
+        createdAt: p.created_at,
+      })),
+      uploads: (uploads || []).map((u) => ({
+        id: u.id,
+        title: u.title,
+        fileType: u.file_type,
+        status: u.status,
+        downloadCount: Number(u.download_count ?? 0),
+        unitNumber: u.unit_number,
+        subjectCode: u.subject_code || '',
+        subjectName: u.subject_name || '',
+        categoryName: u.category_name || '',
+        createdAt: u.created_at,
+      })),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load student details' });
+  }
+}
+
 module.exports = {
   getAnalytics,
   listStudents,
+  getStudentDetails,
   toggleStudentStatus,
   listAllNotes,
   approveNote,

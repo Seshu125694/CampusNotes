@@ -1243,3 +1243,57 @@ test('Publication Book Censor blocks copyrighted textbooks and allows original n
     assert.equal(j.censor.flagged, false, `Expected clean for "${sample.title}", got ${j.censor.matchedTerms.join(', ')}`);
   }
 });
+
+test('Student and Admin profile view & details APIs and /profile route work end-to-end', async () => {
+  // SPA /profile route returns 200
+  const pageRes = await fetch(`${baseUrl}/profile`);
+  assert.equal(pageRes.status, 200);
+
+  // Student profile details
+  const stuLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'aarav@campusnotes.edu', password: 'Student@123', role: 'student' }),
+  });
+  const stuAuth = await stuLogin.json();
+  const stuProfRes = await fetch(`${baseUrl}/api/auth/profile`, {
+    headers: { Authorization: `Bearer ${stuAuth.token}` },
+  });
+  assert.equal(stuProfRes.status, 200);
+  const stuProf = await stuProfRes.json();
+  assert.equal(stuProf.user.role, 'student');
+  assert.ok(stuProf.stats && typeof stuProf.stats.uploadsCount === 'number');
+  assert.ok(stuProf.subscription && stuProf.subscription.planCode);
+  assert.ok(stuProf.securityPass && typeof stuProf.securityPass.enabled === 'boolean');
+  assert.ok(Array.isArray(stuProf.recentUploads));
+
+  // Admin profile details
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@campusnotes.edu', password: 'Admin@123', role: 'admin' }),
+  });
+  const adminAuth = await adminLogin.json();
+  const adminProfRes = await fetch(`${baseUrl}/api/auth/profile`, {
+    headers: { Authorization: `Bearer ${adminAuth.token}` },
+  });
+  assert.equal(adminProfRes.status, 200);
+  const adminProf = await adminProfRes.json();
+  assert.equal(adminProf.user.isAdmin, true);
+  assert.ok(adminProf.stats && typeof adminProf.stats.totalStudents === 'number');
+  assert.ok(adminProf.securityPass && typeof adminProf.securityPass.enabled === 'boolean');
+  assert.ok(Array.isArray(adminProf.recentActivity));
+
+  // Admin GET /api/admin/students/:id/details
+  const detailsRes = await fetch(`${baseUrl}/api/admin/students/${stuAuth.user.id}/details`, {
+    headers: { Authorization: `Bearer ${adminAuth.token}` },
+  });
+  assert.equal(detailsRes.status, 200);
+  const details = await detailsRes.json();
+  assert.equal(details.student.email, 'aarav@campusnotes.edu');
+  assert.ok(details.stats && typeof details.stats.uploadsCount === 'number');
+  assert.ok(details.standing && typeof details.standing.warningsCount === 'number');
+  assert.ok(details.subscription && details.subscription.planCode);
+  assert.ok(Array.isArray(details.payments));
+  assert.ok(Array.isArray(details.uploads));
+});

@@ -9,6 +9,7 @@ router.use(requireAdmin);
 router.get('/analytics', adminController.getAnalytics);
 router.get('/audit-logs', adminController.listAuditLogs);
 router.get('/students', adminController.listStudents);
+router.get('/students/:id/details', adminController.getStudentDetails);
 router.patch('/students/:id/toggle', adminController.toggleStudentStatus);
 
 router.get('/notes', adminController.listAllNotes);

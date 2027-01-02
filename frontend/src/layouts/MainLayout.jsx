@@ -17,6 +17,7 @@ import {
   Wrench,
   Crown,
   UserPlus,
+  User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -182,23 +183,29 @@ export default function MainLayout({ children }) {
 
             {user ? (
               <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-indigo-100">
-                <div
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white"
-                  style={{ backgroundColor: user.avatarColor || '#4F46E5' }}
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-2.5 rounded-xl px-2 py-1 hover:bg-indigo-50/80 transition-colors"
+                  title="View Profile & Details"
                 >
-                  {user.fullName
-                    .split(' ')
-                    .map((p) => p[0])
-                    .slice(0, 2)
-                    .join('')
-                    .toUpperCase()}
-                </div>
-                <div className="leading-tight">
-                  <p className="text-sm font-bold text-slate-800">{user.fullName}</p>
-                  <p className="text-[11px] font-semibold text-indigo-600">
-                    {isAdmin ? 'Administrator' : user.departmentCode || 'Student'}
-                  </p>
-                </div>
+                  <div
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white"
+                    style={{ backgroundColor: user.avatarColor || '#4F46E5' }}
+                  >
+                    {user.fullName
+                      .split(' ')
+                      .map((p) => p[0])
+                      .slice(0, 2)
+                      .join('')
+                      .toUpperCase()}
+                  </div>
+                  <div className="leading-tight">
+                    <p className="text-sm font-bold text-slate-800">{user.fullName}</p>
+                    <p className="text-[11px] font-semibold text-indigo-600">
+                      {isAdmin ? 'Administrator • Profile' : `${user.departmentCode || 'Student'} • Profile`}
+                    </p>
+                  </div>
+                </Link>
                 {securityPass?.enabled && (
                   <button
                     type="button"
@@ -275,6 +282,11 @@ export default function MainLayout({ children }) {
             {isAdmin && (
               <NavLink to="/admin" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 <ShieldCheck className="w-4 h-4" /> Admin Console
+              </NavLink>
+            )}
+            {user && (
+              <NavLink to="/profile" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                <User className="w-4 h-4" /> My Profile
               </NavLink>
             )}
             {user ? (
