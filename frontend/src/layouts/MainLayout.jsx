@@ -66,16 +66,16 @@ export default function MainLayout({ children }) {
   const navLinkClass = ({ isActive }) =>
     `h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ${
       isActive
-        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
-        : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
+        ? 'bg-gradient-to-r from-cyan-500/25 via-fuchsia-500/25 to-violet-500/30 text-white border border-cyan-400/70 shadow-[0_0_16px_rgba(0,245,255,0.45)]'
+        : 'text-slate-200 hover:bg-white/10 hover:text-cyan-200 border border-transparent'
     }`;
 
   return (
     <div
       className="relative isolate min-h-[100dvh] flex flex-col overflow-x-clip bg-gradient-to-br from-indigo-50/70 via-sky-50/50 to-fuchsia-50/60 text-slate-900 select-none pb-[env(safe-area-inset-bottom)]"
     >
-      {/* Frosted Glass Navbar with Special Video Animation Backdrop */}
-      <header className="sticky top-0 z-40 border-b border-indigo-100/80 bg-white/80 backdrop-blur-xl shadow-xs pt-[env(safe-area-inset-top)]">
+      {/* Dark Cyberpunk Neon Lighting Navbar */}
+      <header className="sticky top-0 z-40 border-b border-cyan-400/40 bg-slate-950/92 backdrop-blur-xl shadow-[0_4px_26px_rgba(0,245,255,0.18)] pt-[env(safe-area-inset-top)]">
         <NavbarVideoBackdrop />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-4 lg:gap-5 min-w-0">
@@ -83,13 +83,13 @@ export default function MainLayout({ children }) {
               <img
                 src="/icon-192.png"
                 alt="CampusNotes logo"
-                className="w-9 h-9 rounded-xl shadow-md shadow-indigo-500/30 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200 shrink-0"
+                className="w-9 h-9 rounded-xl ring-2 ring-cyan-400/60 shadow-[0_0_16px_rgba(0,245,255,0.45)] group-hover:scale-105 group-hover:rotate-3 transition-all duration-200 shrink-0"
               />
               <div className="leading-tight shrink-0">
-                <span className="notranslate font-editorial text-[19px] font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent block leading-none whitespace-nowrap">
+                <span className="notranslate font-editorial text-[19px] font-bold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-fuchsia-300 bg-clip-text text-transparent block leading-none whitespace-nowrap drop-shadow-[0_0_10px_rgba(0,245,255,0.5)]">
                   CampusNotes
                 </span>
-                <span className="text-[9px] font-bold text-indigo-500 tracking-[0.14em] uppercase block mt-0.5 whitespace-nowrap">
+                <span className="text-[9px] font-bold text-cyan-300/90 tracking-[0.14em] uppercase block mt-0.5 whitespace-nowrap">
                   Academic Commons
                 </span>
               </div>
@@ -190,14 +190,14 @@ export default function MainLayout({ children }) {
             )}
 
             {user ? (
-              <div className="hidden sm:flex items-center gap-1.5 pl-2.5 ml-0.5 border-l border-indigo-100 shrink-0">
+              <div className="hidden sm:flex items-center gap-1.5 pl-2.5 ml-0.5 border-l border-cyan-400/25 shrink-0">
                 <Link
                   to="/profile"
-                  className="flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-indigo-50/80 transition-colors shrink-0"
+                  className="flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-white/10 transition-colors shrink-0"
                   title="View Profile & Details"
                 >
                   <div
-                    className="notranslate w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md ring-2 ring-white shrink-0"
+                    className="notranslate w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-[0_0_12px_rgba(0,245,255,0.4)] ring-2 ring-cyan-300/70 shrink-0"
                     style={{ backgroundColor: user.avatarColor || '#4F46E5' }}
                   >
                     {user.fullName
@@ -208,8 +208,8 @@ export default function MainLayout({ children }) {
                       .toUpperCase()}
                   </div>
                   <div className="leading-tight min-w-0 hidden lg:block">
-                    <p className="text-[13px] font-bold text-slate-800 whitespace-nowrap truncate max-w-[125px]">{user.fullName}</p>
-                    <p className="text-[10px] font-semibold text-indigo-600 whitespace-nowrap">
+                    <p className="text-[13px] font-bold text-white whitespace-nowrap truncate max-w-[125px]">{user.fullName}</p>
+                    <p className="text-[10px] font-semibold text-cyan-300 whitespace-nowrap">
                       {isAdmin ? t('nav.adminProfile', 'Admin Profile') : t('nav.studentProfile', `${user.departmentCode || 'Student'} Profile`)}
                     </p>
                   </div>
@@ -218,7 +218,7 @@ export default function MainLayout({ children }) {
                   <button
                     type="button"
                     onClick={lockApp}
-                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl text-indigo-600 hover:bg-indigo-50 transition-all shrink-0"
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl text-cyan-300 hover:bg-white/10 transition-all shrink-0"
                     title="Lock App with Security Pass"
                   >
                     <Lock className="w-4 h-4" />
@@ -227,7 +227,7 @@ export default function MainLayout({ children }) {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-all shrink-0"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-xl text-slate-300 hover:text-rose-400 hover:bg-rose-500/15 transition-all shrink-0"
                   title="Sign out"
                 >
                   <LogOut className="w-4 h-4" />
@@ -264,7 +264,7 @@ export default function MainLayout({ children }) {
         </div>
 
         {mobileOpen && (
-          <div className="relative z-10 md:hidden border-t border-indigo-100 bg-white px-4 py-3 space-y-1.5">
+          <div className="relative z-10 md:hidden border-t border-cyan-400/25 bg-slate-950/98 px-4 py-3 space-y-1.5">
             <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
               <BookOpen className="w-4 h-4 shrink-0" /> {t('nav.library', 'Library')}
             </NavLink>

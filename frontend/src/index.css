@@ -449,3 +449,16 @@ html[data-perf='boost'] .kpi-rose-beacon::after {
   background-size: 200% 100%;
   animation: navbarEnergyBar 5s linear infinite;
 }
+
+.navbar-neon-tube {
+  background: linear-gradient(90deg, #00f5ff, #ff2ec4, #a855f7, #00ffa3, #3b82f6, #00f5ff);
+  background-size: 220% 100%;
+  animation: navbarEnergyBar 3.6s linear infinite;
+}
+
+.navbar-neon-bloom {
+  box-shadow:
+    0 0 8px rgba(0, 245, 255, 0.9),
+    0 0 18px rgba(255, 46, 196, 0.7),
+    0 0 28px rgba(168, 85, 247, 0.55);
+}
